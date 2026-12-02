@@ -33,6 +33,18 @@ set(CMAKE_CXX_FLAGS_PROFILE "${CMAKE_CXX_FLAGS_RELEASE}")
 # Use Unicode for all projects.
 add_definitions(-DUNICODE -D_UNICODE)
 
+# 源码按 UTF-8 解析：部分插件源码含非 GBK 字符，在 936 代码页下会触发 C4819，
+# 而项目开启了 /WX（警告即错误），必须显式指定 /utf-8。
+add_compile_options(/utf-8)
+
+# VS2019 的 C++/WinRT（Windows SDK 19041）只支持 /await 的实验版协程，
+# 而部分插件（如 gal）默认强制 C++20，两者会冲突。VS2019 下统一保持 C++17 + /await，
+# 并对 gal 插件单独关掉它的 C++20 设置（由 本地适配\apply_local_fixes.ps1 处理）。
+# VS2022（MSVC >= 19.30）原生支持标准 C++20 协程，不能加 /await，否则反而冲突。
+if(MSVC_VERSION LESS 1930)
+  add_compile_options(/await)
+endif()
+
 # Compilation settings that should be applied to most targets.
 #
 # Be cautious about adding new options here, as plugins use this function by

@@ -1,0 +1,36 @@
+# Windows 本地构建用简化版 firebase_core 插件构建脚本（由 本地适配\apply_local_fixes.ps1 部署到 pub 缓存）。
+#
+# 原因：Firebase C++ SDK 12.7.0 的预编译库由 VS2022 构建，链接时需要
+# __std_find_trivial_* 等 VS2022 STL 符号，VS2019 无法提供。
+# Echo-Loop 在 Windows 上不初始化 Firebase，故改为空实现，仅保留插件注册符号。
+
+cmake_minimum_required(VERSION 3.14)
+set(PROJECT_NAME "firebase_core")
+project(${PROJECT_NAME} LANGUAGES CXX)
+
+set(PLUGIN_NAME "firebase_core_plugin")
+
+add_library(${PLUGIN_NAME} STATIC
+  "include/firebase_core/firebase_core_plugin_c_api.h"
+  "${CMAKE_SOURCE_DIR}/firebase_core_stub/firebase_core_plugin_stub.cpp"
+)
+
+apply_standard_settings(${PLUGIN_NAME})
+
+set_target_properties(${PLUGIN_NAME} PROPERTIES
+  CXX_VISIBILITY_PRESET hidden)
+
+target_compile_definitions(${PLUGIN_NAME} PUBLIC FLUTTER_PLUGIN_IMPL)
+
+target_include_directories(${PLUGIN_NAME} PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}")
+
+target_include_directories(${PLUGIN_NAME} INTERFACE
+  "${CMAKE_CURRENT_SOURCE_DIR}/include")
+
+target_link_libraries(${PLUGIN_NAME} PUBLIC flutter flutter_wrapper_plugin)
+
+set(firebase_core_bundled_libraries
+  ""
+  PARENT_SCOPE
+)
