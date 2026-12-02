@@ -58,3 +58,7 @@ METHOD.md
 
 # Test artifacts
 test-results.json
+
+# 一键更新日志与上一版产物
+update_logs/
+build/windows/x64/runner/Release.prev/
