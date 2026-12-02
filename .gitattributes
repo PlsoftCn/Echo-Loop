@@ -1,0 +1,4 @@
+# Windows 批处理必须是 CRLF，否则双击后 cmd 逐行解析会错乱
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
