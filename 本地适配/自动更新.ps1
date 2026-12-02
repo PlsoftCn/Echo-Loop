@@ -58,11 +58,25 @@ if ($procs) {
   Start-Sleep -Seconds 2
 }
 
-# ---------- 2. 工作区必须干净，否则不动 ----------
-$dirty = git status --porcelain
-if ($dirty) {
+# ---------- 2. 工作区检查：只放过「可自动再生」的生成文件 ----------
+# flutter pub get 会重写各平台的插件注册文件（上游把它们纳入了版本管理），
+# 这些文件由工具链生成，丢弃后会自动重建，不算用户改动。
+$genPattern = 'generated_plugin_registrant|generated_plugins\.cmake|GeneratedPluginRegistrant'
+$dirty = @(git -c core.quotepath=false status --porcelain)
+$realDirty = @()
+$genDirty = @()
+foreach ($line in $dirty) {
+  if (-not $line) { continue }
+  $path = $line.Substring(3).Trim().Trim('"')
+  if ($path -match $genPattern) { $genDirty += $path } else { $realDirty += $line }
+}
+if ($genDirty.Count -gt 0) {
+  Write-Log "还原 $($genDirty.Count) 个自动生成文件（pub get 产物，可随时重建）..."
+  $genDirty | ForEach-Object { git checkout -- $_ 2>&1 | Out-Null }
+}
+if ($realDirty.Count -gt 0) {
   Write-Log '工作区有未提交的改动，为避免覆盖你的修改，本次更新中止。'
-  $dirty | ForEach-Object { Write-Log "  $_" }
+  $realDirty | ForEach-Object { Write-Log "  $_" }
   Write-Log '处理办法：git add -A && git commit -m "本地改动"  然后重新运行。'
   Write-Log '或先备份改动：git stash'
   exit 2
