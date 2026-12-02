@@ -12,7 +12,9 @@ param(
   [string]$Branch = 'main',
   [string]$UpstreamUrl = 'https://github.com/echo-loop/Echo-Loop.git',
   [string]$FlutterRoot = '',
-  [switch]$NoBuild
+  [switch]$NoBuild,
+  # 即使代码没变也强制重新编译（改过本地环境/想清一次产物时用）
+  [switch]$Force
 )
 
 $ErrorActionPreference = 'Continue'
@@ -124,7 +126,7 @@ $after = (git rev-parse --short HEAD).Trim()
 Write-Log "版本：$before -> $after"
 
 # ---------- 5. 没有变化？直接启动，跳过编译 ----------
-if ($before -eq $after -and -not $NoBuild) {
+if ($before -eq $after -and -not $NoBuild -and -not $Force) {
   $appExe = Join-Path $proj 'build\windows\x64\runner\Release\echo_loop.exe'
   if (Test-Path $appExe) {
     Write-Log '已是最新版本，无需编译，直接启动。'
