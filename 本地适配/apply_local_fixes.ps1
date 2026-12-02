@@ -1,14 +1,18 @@
-# 本地适配补丁（幂等）：在 VS2019 机器上把 Echo-Loop 打到可编译状态。
+# 本地适配补丁（幂等）：把 Echo-Loop 打到当前机器可编译的状态。
 # 用法：pwsh -File 本地适配\apply_local_fixes.ps1
 # 说明：每次 flutter pub get / 清缓存后重新执行一次即可。
+# 路径策略：全部相对本仓库推导，根目录 = 本仓库的上一级（GtHbProj\），不写死盘符。
 
 param(
-  [string]$ToolsDir = 'D:\GtHbProj\tools'
+  # 留空则自动取 <根目录>\tools
+  [string]$ToolsDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $proj = Split-Path -Parent $here
+$root = Split-Path -Parent $proj
+if (-not $ToolsDir) { $ToolsDir = Join-Path $root 'tools' }
 $pubCache = Join-Path $env:LOCALAPPDATA 'Pub\Cache\hosted\pub.flutter-io.cn'
 
 function Get-VsYear {
@@ -25,6 +29,7 @@ function Get-VsYear {
 }
 
 $vsYear = Get-VsYear
+Write-Host "根目录: $root"
 Write-Host "检测到的 VS 工具链: $vsYear"
 
 # ---- 1. pubspec.yaml：image 固定 4.5.4 ----
@@ -86,13 +91,12 @@ if ($fb) {
   }
 }
 
-# ---- 5. nuget.exe ----
+# ---- 5. nuget.exe（缺则下载到 <根目录>\tools）----
 $nuget = Join-Path $ToolsDir 'nuget.exe'
 if (-not (Test-Path $nuget)) {
   Write-Host '  [nuget] 未找到，正在下载...'
-  $tools = Split-Path $nuget
-  New-Item -ItemType Directory -Force -Path $tools | Out-Null
-  $pkg = Join-Path $tools 'nugetcmd.nupkg'
+  New-Item -ItemType Directory -Force -Path $ToolsDir | Out-Null
+  $pkg = Join-Path $ToolsDir 'nugetcmd.nupkg'
   Invoke-WebRequest -Uri 'https://www.nuget.org/api/v2/package/NuGet.CommandLine/6.11.0' -OutFile $pkg -UseBasicParsing
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $zip = [System.IO.Compression.ZipFile]::OpenRead($pkg)

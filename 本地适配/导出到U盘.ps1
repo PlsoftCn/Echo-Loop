@@ -12,20 +12,29 @@
 
 param(
   [Parameter(Mandatory = $true)][string]$Target,
-  [string]$FlutterRoot = 'D:\GtHbProj\tools\flutter',
-  [string]$ToolsDir = 'D:\GtHbProj\tools',
-  [switch]$WithFlutter
+  # 留空则取 <根目录>\tools\flutter
+  [string]$FlutterRoot = '',
+  # 留空则取 <根目录>\tools
+  [string]$ToolsDir = '',
+  [switch]$WithFlutter,
+  # 保留 .git 历史（约多 100-200 MB，之后可在新机器直接 git pull）
+  [switch]$KeepGit
 )
 
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $proj = Split-Path -Parent $here
+$root = Split-Path -Parent $proj
+if (-not $ToolsDir) { $ToolsDir = Join-Path $root 'tools' }
+if (-not $FlutterRoot) { $FlutterRoot = Join-Path $ToolsDir 'flutter' }
 $dst = Join-Path $Target 'Echo-Loop'
 
 if (-not (Test-Path $Target)) { New-Item -ItemType Directory -Force -Path $Target | Out-Null }
 
 Write-Host "导出源码 -> $dst"
-$rc = robocopy $proj $dst /MIR /XD build .dart_tool .git /XF 部署与备份手册.md /NFL /NDL /NJH /NJS /NP
+$excl = @('build', '.dart_tool')
+if (-not $KeepGit) { $excl += '.git' }
+$rc = robocopy $proj $dst /MIR /XD @excl /XF 部署与备份手册.md /NFL /NDL /NJH /NJS /NP
 if ($rc -ge 8) { Write-Warning "robocopy 返回 $rc，可能有问题" }
 
 # .dev.env 单独复制（robocopy 已包含，这里只做存在性提示）
