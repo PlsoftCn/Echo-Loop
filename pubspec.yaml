@@ -40,6 +40,9 @@ dependencies:
   collection: ^1.19.0
   font_awesome_flutter: ^11.0.0
   just_audio: ^0.10.5
+  # Windows / Linux 桌面端 just_audio 后端，走 media_kit（依赖已有 libmpv）。
+  # 不加这个包时 Windows 上会 MissingPluginException: com.ryanheise.just_audio.methods。
+  just_audio_media_kit: ^2.1.0
   media_kit: 1.2.6
   media_kit_video: 2.0.1
   # 全 App 统一 video 版 libs，禁止与 media_kit_libs_audio 混用。

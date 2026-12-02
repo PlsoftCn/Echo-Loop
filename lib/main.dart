@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:posthog_flutter/posthog_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -62,6 +63,11 @@ void main() async {
   registerStartupTrace(startupTrace);
   startupTrace.mark('dart_main_enter');
   WidgetsFlutterBinding.ensureInitialized();
+  // Windows / Linux 桌面端：just_audio 没有原生桌面实现，这里注册 media_kit 后端。
+  // 否则音频加载会抛 MissingPluginException(com.ryanheise.just_audio.methods)，
+  // 而「开始学习」在音频加载失败时会静默返回，表现为按钮点了没反应。
+  // media_kit 的 ensureInitialized 是幂等的，与 MediaKitInitializer 重复调用无副作用。
+  JustAudioMediaKit.ensureInitialized();
   startupTrace.mark('flutter_binding_ready');
   final appWindowActivator = WindowManagerAppWindowActivator();
   await appWindowActivator.initialize();
