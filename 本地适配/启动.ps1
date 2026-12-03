@@ -20,6 +20,9 @@ if (-not $FlutterRoot) { $FlutterRoot = Join-Path $tools 'flutter' }
 
 $exe = Join-Path $proj 'build\windows\x64\runner\Release\echo_loop.exe'
 
+# 应用数据跟着项目文件夹走（数据库/音频/日志），而不是散在 %APPDATA%
+$env:ECHO_LOOP_DATA_DIR = Join-Path $proj 'appdata'
+
 function Start-App {
   if (Test-Path $exe) {
     Start-Process $exe

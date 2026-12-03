@@ -38,6 +38,7 @@ import 'services/app_window_service.dart';
 import 'services/startup_trace.dart';
 import 'services/app_update_migration.dart';
 import 'services/media_kit_debug_initializer.dart';
+import 'services/portable_path_provider.dart';
 import 'services/user_id_service.dart';
 import 'widgets/app_notice_presenter.dart';
 import 'widgets/daily_goal_check_in_presenter.dart';
@@ -63,6 +64,9 @@ void main() async {
   registerStartupTrace(startupTrace);
   startupTrace.mark('dart_main_enter');
   WidgetsFlutterBinding.ensureInitialized();
+  // 数据目录重定向：启动器会传 ECHO_LOOP_DATA_DIR，让数据库/音频/日志跟着项目
+  // 文件夹走，而不是散在 %APPDATA%。未设置时保持平台默认，开发/测试不受影响。
+  PortablePathProvider.installFromEnvironment();
   // Windows / Linux 桌面端：just_audio 没有原生桌面实现，这里注册 media_kit 后端。
   // 否则音频加载会抛 MissingPluginException(com.ryanheise.just_audio.methods)，
   // 而「开始学习」在音频加载失败时会静默返回，表现为按钮点了没反应。

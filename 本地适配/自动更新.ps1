@@ -51,6 +51,8 @@ if (-not (Test-Path (Join-Path $FlutterRoot 'bin\flutter.bat'))) { Fail "未找�
 $env:PATH = "$tools;$FlutterRoot\bin;$env:PATH"
 $env:PUB_HOSTED_URL = 'https://pub.flutter-io.cn'
 $env:FLUTTER_STORAGE_BASE_URL = 'https://storage.flutter-io.cn'
+# 与启动器保持一致：应用数据放在项目目录下
+$env:ECHO_LOOP_DATA_DIR = Join-Path $proj 'appdata'
 
 # ---------- 1. 关掉正在运行的 App（否则 exe/dll 被占用，编译必失败） ----------
 $procs = Get-CimInstance Win32_Process -Filter "Name='echo_loop.exe'" -ErrorAction SilentlyContinue

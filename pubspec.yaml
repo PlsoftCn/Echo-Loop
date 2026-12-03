@@ -63,6 +63,7 @@ dependencies:
   image: 4.5.4
   audio_video_progress_bar: ^2.0.3
   path_provider: ^2.1.1
+  path_provider_platform_interface: ^2.1.2
   shared_preferences: ^2.2.2
   path: ^1.8.3
   # sherpa-onnx 的 whisper segment 时间戳需读原生 result JSON（Pointer<Utf8>→String），
@@ -164,8 +165,6 @@ dev_dependencies:
   wakelock_plus_platform_interface: ^1.3.0
   # 供 app_update_launcher_test 注入假 url_launcher 平台实现
   url_launcher_platform_interface: ^2.3.2
-  # 供日志页测试注入假 path_provider 平台实现
-  path_provider_platform_interface: ^2.1.2
   plugin_platform_interface: ^2.1.8
 
 dependency_overrides:
