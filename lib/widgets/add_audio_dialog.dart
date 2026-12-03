@@ -143,9 +143,13 @@ class _AddAudioDialogState extends ConsumerState<AddAudioDialog> {
   /// 文件选择器是否正在唤起中（用于展示占位加载态）
   bool _isPicking = false;
 
+  /// 素材生成目录（相对项目根推导，可能为 null）
+  String? _materialsDirPath;
+
   @override
   void initState() {
     super.initState();
+    _materialsDirPath = PortablePathProvider.materialsDir();
     // 「点入口即选择」：面板挂载后立即唤起系统文件选择器。
     if (widget.autoPickOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -278,6 +282,12 @@ class _AddAudioDialogState extends ConsumerState<AddAudioDialog> {
         // embedded 流程由来源选择页直接唤起选择器，面板内不再展示选择按钮与网盘提示，
         // 只呈现已选文件列表。非 embedded（独立弹窗）仍保留手动选择入口。
         if (!widget.embedded) _buildSelectAudioFileButton(l10n, colorScheme),
+        // 素材目录快捷入口：直接把 我的补充\素材\生成 里的音频+字幕整目录读进来
+        if (_materialsDirPath != null)
+          Padding(
+            padding: EdgeInsets.only(top: widget.embedded ? 0 : 8),
+            child: _buildMaterialsFolderButton(colorScheme),
+          ),
         // 选择器唤起中且尚无已选文件：展示占位加载态，避免空白面板。
         if (widget.embedded && _isPicking && _pickedFiles.isEmpty)
           const Padding(
@@ -426,6 +436,34 @@ class _AddAudioDialogState extends ConsumerState<AddAudioDialog> {
     );
   }
 
+  /// 素材目录快捷入口：一键把 `我的补充\素材\生成` 整目录读进来。
+  Widget _buildMaterialsFolderButton(ColorScheme colorScheme) {
+    return SizedBox(
+      key: const ValueKey('materials-folder-button'),
+      width: double.infinity,
+      height: 48,
+      child: OutlinedButton.icon(
+        onPressed: _isLoading || _isPicking ? null : _loadMaterialsFolder,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: colorScheme.onSurfaceVariant,
+          side: BorderSide(color: colorScheme.outlineVariant),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          textStyle: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        icon: const Icon(Icons.folder_open_outlined, size: 20),
+        label: Text(
+          '读取素材目录（我的补充\\素材\\生成）',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
+
   /// 内联错误提示卡片（与 ManageSubtitlesSheet 视觉一致：浅灰描边 + 橙色图标徽章）
   Widget _buildInlineErrorCard(
     ThemeData theme,
@@ -552,10 +590,99 @@ class _AddAudioDialogState extends ConsumerState<AddAudioDialog> {
         if (_pickedFiles.isEmpty) widget.onPickerDismissedEmpty?.call();
         return;
       }
+      await _ingestPlatformFiles(result.files);
+    } catch (e) {
+      if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
+        _showInlineError(
+          _InlineError(
+            _AudioErrorKind.generic,
+            '${l10n.pickAudioFileFailed}: $e',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isPicking = false);
+    }
+  }
 
+  /// 读取固定的素材目录（`我的补充\素材\生成`），整目录一次性拉进来。
+  ///
+  /// 路径由 [PortablePathProvider.materialsDir] 相对项目根推导，
+  /// 换电脑、换盘符都不用改代码；目录不存在时给一条明确提示。
+  Future<void> _loadMaterialsFolder() async {
+    if (mounted) setState(() => _isPicking = true);
+    try {
+      final dirPath = PortablePathProvider.materialsDir();
+      if (dirPath == null) {
+        if (mounted) {
+          _showInlineError(
+            const _InlineError(_AudioErrorKind.generic, '没找到项目里的素材目录'),
+          );
+        }
+        return;
+      }
+      final dir = Directory(dirPath);
+      if (!dir.existsSync()) {
+        if (mounted) {
+          _showInlineError(
+            _InlineError(_AudioErrorKind.generic, '素材目录还不存在：$dirPath'),
+          );
+        }
+        return;
+      }
+      final allowed = {
+        ...audioImportExtensions,
+        ...videoFileExtensions,
+        ...subtitleImportExtensions,
+      };
+      final files = <PlatformFile>[];
+      for (final entity in dir.listSync(followLinks: false)) {
+        if (entity is! File) continue;
+        final name = path.basename(entity.path);
+        final ext = _extOf(name);
+        if (!allowed.contains(ext)) continue;
+        files.add(
+          PlatformFile(
+            name: name,
+            size: entity.lengthSync(),
+            path: entity.path,
+          ),
+        );
+      }
+      AppLogger.log(
+        'AudioImport',
+        'materials folder scan dir="$dirPath" files=${files.length}',
+      );
+      if (files.isEmpty) {
+        if (mounted) {
+          _showInlineError(
+            _InlineError(
+              _AudioErrorKind.noAudioSelected,
+              '素材目录里还没有可导入的文件：$dirPath',
+            ),
+          );
+        }
+        return;
+      }
+      await _ingestPlatformFiles(files);
+    } catch (e) {
+      if (mounted) {
+        _showInlineError(
+          _InlineError(_AudioErrorKind.generic, '读取素材目录失败：$e'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isPicking = false);
+    }
+  }
+
+  /// 把一批已选定的文件（来自系统选择器或素材目录）走同一套分类 + 配对 + 预览。
+  Future<void> _ingestPlatformFiles(List<PlatformFile> pickedFiles) async {
+    try {
       // 1. 建立文件名 → 文件映射，并按扩展名分类（音频 / 字幕 / 不支持）。
       final byName = <String, PlatformFile>{
-        for (final f in result.files) f.name: f,
+        for (final f in pickedFiles) f.name: f,
       };
       final classification = classifyImportFiles(byName.keys);
       // 音频在前、视频在后，一并进入后续同名字幕配对与入库流程。
