@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 /// 把 path_provider 的「Application Support」重定向到可配置目录，让数据跟着项目文件夹走。
@@ -24,12 +25,40 @@ class PortablePathProvider extends PathProviderPlatform {
 
   /// 在 `WidgetsFlutterBinding.ensureInitialized()` 之后、任何路径读取之前调用。
   ///
-  /// 未设置环境变量时什么都不做，保持原行为（开发机、测试、其他平台不受影响）。
+  /// 优先级：环境变量 > 可执行文件位置推断 > 平台默认。
+  /// 推断这一层是为了「直接双击 exe」也能落在项目目录里——不经过启动脚本时
+  /// 没有环境变量，若不做推断，数据又会散回 %APPDATA%。
   static void installFromEnvironment({Map<String, String>? environment}) {
     final env = environment ?? Platform.environment;
-    final root = env[envVar]?.trim();
-    if (root == null || root.isEmpty) return;
-    install(root);
+    final fromEnv = env[envVar]?.trim();
+    if (fromEnv != null && fromEnv.isNotEmpty) {
+      install(fromEnv);
+      return;
+    }
+    final detected = detectPortableRoot();
+    if (detected != null) install(p.join(detected, 'appdata'));
+  }
+
+  /// 从可执行文件所在目录逐级上溯，找到项目根（同时有 pubspec.yaml 和 .git）。
+  ///
+  /// 只认这两个标记，避免误判：任意层级缺一个就继续往上，最多 8 层。
+  /// 找不到时返回 null，调用方回落到平台默认行为。
+  static String? detectPortableRoot() {
+    Directory dir;
+    try {
+      dir = File(Platform.resolvedExecutable).parent;
+    } catch (_) {
+      return null;
+    }
+    for (var depth = 0; depth < 8; depth++) {
+      final hasPubspec = File(p.join(dir.path, 'pubspec.yaml')).existsSync();
+      final hasGit = Directory(p.join(dir.path, '.git')).existsSync();
+      if (hasPubspec && hasGit) return dir.path;
+      final parent = dir.parent;
+      if (parent.path == dir.path) break;
+      dir = parent;
+    }
+    return null;
   }
 
   /// 直接把应用支持目录指向 [root]。
