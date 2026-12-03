@@ -171,6 +171,14 @@ Write-Log '正在编译 Windows Release（约 1-5 分钟）...'
 
 if ($LASTEXITCODE -ne 0) {
   Write-Log '编译失败。'
+  # 符号链接失败是最常见的一种：flutter 需要在 windows\flutter\ephemeral\.plugin_symlinks
+  # 里建链接，受限账户/受限环境没有这个特权，报 errno 2 "系统找不到指定的文件"。
+  $logText = Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue
+  if ($logText -match 'failed to create a link') {
+    Write-Log '原因：当前账户无法创建符号链接（flutter 重建插件链接时失败）。'
+    Write-Log '处理：以管理员身份运行一次 一键更新.bat（或 本地适配\提权构建.ps1），'
+    Write-Log '      链接建好后普通权限也能复用，直到依赖再次变化。'
+  }
   if (Test-Path $bakDir) {
     Write-Log '正在回滚到上一版可执行文件 ...'
     robocopy $bakDir $relDir /E /NFL /NDL /NJH /NJS /NP | Out-Null
