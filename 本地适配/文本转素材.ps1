@@ -30,9 +30,8 @@ $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $proj = Split-Path -Parent $here
 
-# 「我的补充」优先用项目上一级的那个（和检查素材.ps1 在一起），没有就在项目内
-$supp = Join-Path (Split-Path -Parent $proj) '我的补充'
-if (-not (Test-Path -LiteralPath $supp)) { $supp = Join-Path $proj '我的补充' }
+# 输出默认落在项目内的 「我的补充\素材\生成」
+$supp = Join-Path $proj '我的补充'
 if (-not $OutDir) { $OutDir = Join-Path $supp '素材\生成' }
 
 $pyScript = Join-Path $here 'tts_make.py'
@@ -97,7 +96,8 @@ foreach ($f in $files) {
 }
 
 # ---------- 自检 ----------
-$check = Join-Path $supp '检查素材.ps1'
+# 检查素材.ps1 在项目上一级的 我的补充 里，找不到再试项目内
+$check = Join-Path (Split-Path -Parent $proj) '我的补充\检查素材.ps1'
 if (-not (Test-Path -LiteralPath $check)) { $check = Join-Path $proj '我的补充\检查素材.ps1' }
 if (Test-Path -LiteralPath $check) {
   Write-Host ''
