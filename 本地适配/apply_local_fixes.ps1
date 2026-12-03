@@ -107,5 +107,34 @@ if (-not (Test-Path $nuget)) {
   Write-Host '  [nuget] 已就位'
 } else { Write-Host '  [nuget] 已存在' }
 
+# ---- 5. 预建插件目录链接（关键：普通权限也能编译）----
+# flutter 重建 windows\flutter\ephemeral\.plugin_symlinks 时用的是符号链接，
+# 非提权进程没有 SeCreateSymbolicLinkPrivilege，会报 errno 2 / "failed to create a link"。
+# 但目录 junction（mklink /J）不需要任何特权，且 flutter 只检查路径是否存在，认 junction。
+# 所以这里提前把缺的链接都建成 junction，普通权限就能完成构建。
+$depFile = Join-Path $proj '.flutter-plugins-dependencies'
+$linkDir = Join-Path $proj 'windows\flutter\ephemeral\.plugin_symlinks'
+if (Test-Path $depFile) {
+  try {
+    $dep = Get-Content $depFile -Raw | ConvertFrom-Json
+    $winPlugins = @($dep.plugins.windows)
+    if ($winPlugins.Count -gt 0) {
+      New-Item -ItemType Directory -Force -Path $linkDir | Out-Null
+      $made = 0
+      $bad = @()
+      foreach ($p in $winPlugins) {
+        $link = Join-Path $linkDir $p.name
+        if (Test-Path $link) { continue }
+        if (-not (Test-Path $p.path)) { $bad += $p.name; continue }
+        $r = cmd /c mklink /J "$link" "$($p.path)" 2>&1
+        if (Test-Path $link) { $made++ } else { $bad += "$($p.name)($r)" }
+      }
+      if ($made -gt 0) { Write-Host "  [链接] 已用 junction 补齐 $made 个插件目录（无需管理员）" }
+      else { Write-Host '  [链接] 插件链接已齐全' }
+      if ($bad.Count -gt 0) { Write-Host "  [链接] 以下插件未建好：$($bad -join ', ')" }
+    }
+  } catch { Write-Host "  [链接] 跳过（$($_.Exception.Message)）" }
+} else { Write-Host '  [链接] 没有 .flutter-plugins-dependencies，先跑一次 flutter pub get' }
+
 Write-Host ''
 Write-Host '本地适配完成。'

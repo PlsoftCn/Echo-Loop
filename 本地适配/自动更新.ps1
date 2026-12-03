@@ -96,31 +96,47 @@ $before = (git rev-parse --short HEAD).Trim()
 Write-Log "当前版本：$before，正在从 $From 拉取..."
 
 git fetch $From --prune 2>&1 | ForEach-Object { Add-Content -LiteralPath $log -Value $_ -Encoding utf8 }
+$offline = $false
 if ($LASTEXITCODE -ne 0) {
   if ($From -eq 'upstream') {
     Write-Log '上游拉取失败（github.com 直连不稳是常态），改用 origin 重试...'
     git fetch origin --prune 2>&1 | ForEach-Object { Add-Content -LiteralPath $log -Value $_ -Encoding utf8 }
-    if ($LASTEXITCODE -ne 0) { Fail '上游和 origin 都连不上，请检查网络后重试' }
+    if ($LASTEXITCODE -ne 0) { $offline = $true }
     $From = 'origin'
   } else {
-    Fail '拉取失败，请检查网络后重试'
+    $offline = $true
   }
+}
+if ($offline) {
+  # 断网不该拦住使用：代码没动，直接开现有版本；没有产物才继续走编译
+  $appExe = Join-Path $proj 'build\windows\x64\runner\Release\echo_loop.exe'
+  Write-Log '上游和 origin 都连不上（网络问题），本次跳过更新，本地代码未改动。'
+  if (-not $Force -and (Test-Path $appExe)) {
+    Write-Log '直接启动现有版本。'
+    Start-Process $appExe
+    exit 0
+  }
+  Write-Log '继续用本地代码编译（-Force 指定）。'
 }
 
 # ---------- 4. 合并（本地有适配提交，所以用 rebase 叠加；冲突则整体放弃） ----------
-git merge --ff-only "$From/$Branch" 2>&1 | Out-Null
-if ($LASTEXITCODE -ne 0) {
-  Write-Log '无法快进（本地有适配提交），改用 rebase ...'
-  git rebase "$From/$Branch" 2>&1 | ForEach-Object { Add-Content -LiteralPath $log -Value $_ -Encoding utf8 }
+if ($offline) {
+  Write-Log '离线：跳过合并，直接用当前本地代码。'
+} else {
+  git merge --ff-only "$From/$Branch" 2>&1 | Out-Null
   if ($LASTEXITCODE -ne 0) {
-    git rebase --abort 2>&1 | Out-Null
-    Write-Log '与上游代码冲突，已自动放弃本次更新（本地代码保持原样）。'
-    Write-Log '冲突文件通常在 pubspec.yaml 或 windows/CMakeLists.txt，需要手动处理一次。'
-    Write-Log "手动流程：git fetch $From && git rebase $From/$Branch，解决冲突后 git rebase --continue"
-    Write-Log '本次仅启动现有版本。'
-    $appExe = Join-Path $proj 'build\windows\x64\runner\Release\echo_loop.exe'
-    if (Test-Path $appExe) { Start-Process $appExe }
-    exit 3
+    Write-Log '无法快进（本地有适配提交），改用 rebase ...'
+    git rebase "$From/$Branch" 2>&1 | ForEach-Object { Add-Content -LiteralPath $log -Value $_ -Encoding utf8 }
+    if ($LASTEXITCODE -ne 0) {
+      git rebase --abort 2>&1 | Out-Null
+      Write-Log '与上游代码冲突，已自动放弃本次更新（本地代码保持原样）。'
+      Write-Log '冲突文件通常在 pubspec.yaml 或 windows/CMakeLists.txt，需要手动处理一次。'
+      Write-Log "手动流程：git fetch $From && git rebase $From/$Branch，解决冲突后 git rebase --continue"
+      Write-Log '本次仅启动现有版本。'
+      $appExe = Join-Path $proj 'build\windows\x64\runner\Release\echo_loop.exe'
+      if (Test-Path $appExe) { Start-Process $appExe }
+      exit 3
+    }
   }
 }
 
