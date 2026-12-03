@@ -39,6 +39,7 @@ import 'services/startup_trace.dart';
 import 'services/app_update_migration.dart';
 import 'services/media_kit_debug_initializer.dart';
 import 'services/portable_path_provider.dart';
+import 'services/materials_auto_import.dart';
 import 'services/user_id_service.dart';
 import 'widgets/app_notice_presenter.dart';
 import 'widgets/daily_goal_check_in_presenter.dart';
@@ -329,6 +330,10 @@ class _EchoLoopAppState extends ConsumerState<EchoLoopApp>
     }
     _didStartLocalEffects = true;
     activeStartupTrace?.mark('main_navigation_released');
+
+    // 导入数据后的一次性任务：把 我的补充\素材\生成 里的音频自动入库。
+    // 仅当启动器设置了 ECHO_LOOP_IMPORT_MATERIALS=1 才执行，日常启动无副作用。
+    unawaited(runMaterialsAutoImportIfRequested(ref));
 
     // 下载注册表和媒体预热都可能访问文件系统，统一放到首帧后。
     unawaited(startRegisteredDownloads(ref));

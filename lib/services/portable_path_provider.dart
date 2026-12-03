@@ -42,6 +42,20 @@ class PortablePathProvider extends PathProviderPlatform {
   /// 便携包的根标记文件名。发布包（无 .git、无 pubspec.yaml）靠它认根。
   static const portableMarker = 'echo-loop-portable';
 
+  /// 环境变量名：设为 1 时，本次启动自动把素材目录里的音频入库。
+  ///
+  /// 由 `导入数据.bat` 在拉起 exe 前设置，日常双击启动不会触发。
+  static const autoImportEnvVar = 'ECHO_LOOP_IMPORT_MATERIALS';
+
+  static bool _autoImportPending =
+      (Platform.environment[autoImportEnvVar] ?? '').trim() == '1';
+
+  /// 本次启动是否要求自动导入素材（读一次即视为已消费，见 [consumeAutoImportRequest]）。
+  static bool autoImportRequested() => _autoImportPending;
+
+  /// 导入跑完后清掉请求标记，避免同一进程内重复执行。
+  static void consumeAutoImportRequest() => _autoImportPending = false;
+
   /// 从可执行文件所在目录逐级上溯，找到项目根。
   ///
   /// 两种认法，满足其一即可：

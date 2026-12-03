@@ -205,20 +205,42 @@ if ($baks.Count -gt 1) {
   Say "Removed $($drop.Count) old backup(s), ~$freed MB. Kept: $(Ascii $baks[0].Name)" "已清理 $($drop.Count) 份旧备份（约 $freed MB），只保留 $($baks[0].Name)"
 }
 
-# ---------- 8. 提醒素材目录 ----------
+# ---------- 8. 素材目录：顺带自动入库 ----------
 # 素材不是 appdata 的一部分，硬拷进 audios 只会在库里留下没有记录的文件（App 看不到），
-# 所以这里不复制，只提示去 App 里用「读取素材目录」按钮导入，那里会走完整的入库流程。
+# 所以这里不复制文件，而是带 ECHO_LOOP_IMPORT_MATERIALS=1 启动 App，让它启动后
+# 自己扫目录、走完整的入库流程（和弹窗里「读取素材目录」是同一条链路，重复项自动跳过）。
 $matDir = Join-Path $proj '我的补充\素材\生成'
+$matCount = 0
 if (Test-Path -LiteralPath $matDir) {
   $matCount = @(Get-ChildItem -LiteralPath $matDir -File -ErrorAction SilentlyContinue).Count
-  if ($matCount -gt 0) {
-    SayBlank
-    Say "Materials folder has $matCount file(s): $(Ascii $matDir)" "素材目录里还有 $matCount 个文件（$matDir）"
-    Say 'They are NOT part of appdata, so this import does not include them.' '这些不在 appdata 里，不会被这次导入带进来。'
-    Say 'In the app: Library -> + -> "Read materials folder" to import them all at once.' '启动 App 后到 素材库 → ＋ →「读取素材目录」，一次就能全部导入。'
+}
+
+$exe = @(
+  (Join-Path $proj 'build\windows\x64\runner\Release\echo_loop.exe'),
+  (Join-Path $proj 'App\echo_loop.exe')
+) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+
+$appStarted = $false
+if ($matCount -gt 0) {
+  SayBlank
+  Say "Materials folder: $matCount file(s) at $(Ascii $matDir)" "素材目录里有 $matCount 个文件（$matDir）"
+  Say 'Importing them now, by the app itself (not part of appdata).' "这些素材不在 appdata 里，改由 App 启动时自动入库。"
+  if ($exe) {
+    $env:ECHO_LOOP_DATA_DIR = $Target
+    $env:ECHO_LOOP_IMPORT_MATERIALS = '1'
+    Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) | Out-Null
+    $appStarted = $true
+    Say 'App started; materials are being imported in the background.' "已启动 App，素材正在后台导入。"
+    Say "Result log: $(Ascii (Join-Path $proj '素材导入日志.txt'))" "导入结果见项目根目录的「素材导入日志.txt」。"
+  } else {
+    Say 'App exe not found. Start it, then Library -> + -> "Read materials folder".' "没找到 App 可执行文件，请手动启动后到 素材库 → ＋ →「读取素材目录」导入。"
   }
 }
 
 SayBlank
-Say 'Next: double-click "启动Echo-Loop.bat" to start.' '接下来双击「启动Echo-Loop.bat」即可。'
+if ($appStarted) {
+  Say 'Done. The app is running.' "全部完成，App 已启动。"
+} else {
+  Say 'Next: double-click "启动Echo-Loop.bat" to start.' "接下来双击「启动Echo-Loop.bat」即可。"
+}
 Say "Full Chinese log: $(Ascii $logPath)" "完整中文日志：$logPath"
