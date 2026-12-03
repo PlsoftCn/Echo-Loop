@@ -67,9 +67,30 @@ class PortablePathProvider extends PathProviderPlatform {
     return null;
   }
 
+  /// 素材目录（相对项目根）：`我的补充\素材\生成`。
+  ///
+  /// 导入弹窗默认从这个目录开始，省得每次手动翻路径。
+  /// 便携发布包里没有这个目录，就现建一个，反正里面就是放 mp3/srt。
+  static String? materialsDir() {
+    final root = detectPortableRoot();
+    if (root == null) return null;
+    final candidates = <String>[
+      p.join(root, '我的补充', '素材', '生成'),
+      p.join(p.dirname(root), '我的补充', '素材', '生成'),
+    ];
+    for (final c in candidates) {
+      if (Directory(c).existsSync()) return c;
+    }
+    try {
+      Directory(candidates.first).createSync(recursive: true);
+      return candidates.first;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// 直接把应用支持目录指向 [root]。
-  static void install(String root) {
-    final dir = Directory(root);
+  static void install(String root) {    final dir = Directory(root);
     if (!dir.existsSync()) dir.createSync(recursive: true);
     PathProviderPlatform.instance = PortablePathProvider(
       PathProviderPlatform.instance,

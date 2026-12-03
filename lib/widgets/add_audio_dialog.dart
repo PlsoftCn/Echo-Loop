@@ -29,6 +29,7 @@ import '../providers/collection_provider.dart';
 import '../providers/audio_library_provider.dart';
 import '../l10n/app_localizations.dart';
 import '../services/app_logger.dart';
+import '../services/portable_path_provider.dart';
 import '../utils/transcript_picker.dart';
 import 'import_audio_selection_list.dart';
 
@@ -692,14 +693,18 @@ class _AddAudioDialogState extends ConsumerState<AddAudioDialog> {
       );
     }
     return _getDownloadsDirectory().then((initialDir) {
+      // 优先停在项目里的素材生成目录（我的补充\素材\生成），一次导入一串
+      final materials = PortablePathProvider.materialsDir();
+      final preferred =
+          materials ??
+          (widget.preferDownloadsDirectory && !kIsWeb && Platform.isMacOS
+              ? initialDir
+              : null);
       return FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: allowed,
         allowMultiple: true,
-        initialDirectory:
-            widget.preferDownloadsDirectory && !kIsWeb && Platform.isMacOS
-            ? initialDir
-            : null,
+        initialDirectory: preferred,
       );
     });
   }
