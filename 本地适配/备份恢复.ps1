@@ -1,4 +1,4 @@
-# 数据备份 / 恢复（手工可回退）
+﻿# 数据备份 / 恢复（手工可回退）
 # 用法：
 #   pwsh -File 本地适配\备份恢复.ps1 -Mode Backup            # 备份当前 appdata
 #   pwsh -File 本地适配\备份恢复.ps1 -Mode List               # 列出所有备份

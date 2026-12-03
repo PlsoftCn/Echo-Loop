@@ -1,4 +1,4 @@
-# 本地适配补丁（幂等）：把 Echo-Loop 打到当前机器可编译的状态。
+﻿# 本地适配补丁（幂等）：把 Echo-Loop 打到当前机器可编译的状态。
 # 用法：pwsh -File 本地适配\apply_local_fixes.ps1
 # 说明：每次 flutter pub get / 清缓存后重新执行一次即可。
 # 路径策略：全部相对本仓库推导，根目录 = 本仓库的上一级（GtHbProj\），不写死盘符。

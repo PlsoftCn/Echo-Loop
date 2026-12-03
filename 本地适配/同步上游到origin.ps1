@@ -1,4 +1,4 @@
-# 【只在这台「同步机」上跑】把 upstream 的新代码吸收进自己的 Fork，并推送到 origin。
+﻿# 【只在这台「同步机」上跑】把 upstream 的新代码吸收进自己的 Fork，并推送到 origin。
 # 用法：pwsh -File 本地适配\同步上游到origin.ps1
 #       pwsh -File 本地适配\同步上游到origin.ps1 -NoPush   # 只合并不推送，先看 diff
 # 作用：其他电脑只需 git pull origin main，不必各自去访问 upstream、各自处理 rebase 冲突。

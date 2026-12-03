@@ -1,4 +1,4 @@
-# 首次部署 / 换机部署（幂等，可重复执行）
+﻿# 首次部署 / 换机部署（幂等，可重复执行）
 # 用法：pwsh -File 本地适配\新电脑部署.ps1
 #       pwsh -File 本地适配\新电脑部署.ps1 -FlutterRoot 'E:\flutter'   # SDK 不在默认位置时
 # 前提：已装 Visual Studio（2019 或 2022）的「使用 C++ 的桌面开发」工作负载 + Windows SDK。

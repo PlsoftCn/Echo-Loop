@@ -1,4 +1,4 @@
-# 从远端更新代码 + 重新编译（一次搞定）
+﻿# 从远端更新代码 + 重新编译（一次搞定）
 # 用法：pwsh -File 本地适配\update_from_github.ps1                 # 默认从 origin 取
 #       pwsh -File 本地适配\update_from_github.ps1 -Remote upstream # 直接取上游原仓库
 #       pwsh -File 本地适配\update_from_github.ps1 -NoBuild        # 只更新不编译

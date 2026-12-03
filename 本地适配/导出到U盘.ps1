@@ -1,4 +1,4 @@
-# 离线导出到 U 盘 / 移动硬盘 / 本机固定目录（迁移用）
+﻿# 离线导出到 U 盘 / 移动硬盘 / 本机固定目录（迁移用）
 # 用法：
 #   pwsh -File 本地适配\导出到U盘.ps1                  # 默认导到 D:\EchoLoopDataBackup
 #   pwsh -File 本地适配\导出到U盘.ps1 -Target E:\Echo-Loop-Migrate
