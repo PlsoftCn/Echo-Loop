@@ -39,10 +39,15 @@ class PortablePathProvider extends PathProviderPlatform {
     if (detected != null) install(p.join(detected, 'appdata'));
   }
 
-  /// 从可执行文件所在目录逐级上溯，找到项目根（同时有 pubspec.yaml 和 .git）。
+  /// 便携包的根标记文件名。发布包（无 .git、无 pubspec.yaml）靠它认根。
+  static const portableMarker = 'echo-loop-portable';
+
+  /// 从可执行文件所在目录逐级上溯，找到项目根。
   ///
-  /// 只认这两个标记，避免误判：任意层级缺一个就继续往上，最多 8 层。
-  /// 找不到时返回 null，调用方回落到平台默认行为。
+  /// 两种认法，满足其一即可：
+  ///  - 便携发布包：目录里有 [portableMarker] 标记文件；
+  ///  - 源码目录：同时有 pubspec.yaml 和 .git（两个都要，避免误判）。
+  /// 最多上溯 8 层，找不到返回 null，调用方回落到平台默认行为。
   static String? detectPortableRoot() {
     Directory dir;
     try {
@@ -51,6 +56,7 @@ class PortablePathProvider extends PathProviderPlatform {
       return null;
     }
     for (var depth = 0; depth < 8; depth++) {
+      if (File(p.join(dir.path, portableMarker)).existsSync()) return dir.path;
       final hasPubspec = File(p.join(dir.path, 'pubspec.yaml')).existsSync();
       final hasGit = Directory(p.join(dir.path, '.git')).existsSync();
       if (hasPubspec && hasGit) return dir.path;
