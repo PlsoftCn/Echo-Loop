@@ -57,7 +57,7 @@ Set-Content -LiteralPath (Join-Path $stage 'VERSION.txt') -Value "$Version`n$(Ge
 
 # ---------- 脚本 ----------
 # 便携版不带 git，所以只拷不依赖仓库的脚本，更新走 便携更新.ps1
-foreach ($f in '备份恢复.ps1', '导入数据.ps1', '便携更新.ps1') {
+foreach ($f in '备份恢复.ps1', '导入数据.ps1', '便携更新.ps1', '数据同步.ps1', '启动App.ps1') {
   Copy-Item (Join-Path $here $f) (Join-Path $stage '本地适配') -Force
 }
 
@@ -71,7 +71,9 @@ if not exist "App\echo_loop.exe" (
   echo 没找到 App\echo_loop.exe，这个包不完整。
   pause & exit /b 1
 )
-start "" "App\echo_loop.exe"
+where pwsh >nul 2>nul
+if not errorlevel 1 ( set "PS=pwsh" ) else ( set "PS=powershell" )
+%PS% -NoProfile -ExecutionPolicy Bypass -File "本地适配\启动App.ps1"
 popd
 '@
   '一键更新.bat' = @'

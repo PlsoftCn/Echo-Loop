@@ -23,9 +23,14 @@ $exe = Join-Path $proj 'build\windows\x64\runner\Release\echo_loop.exe'
 # 应用数据跟着项目文件夹走（数据库/音频/日志），而不是散在 %APPDATA%
 $env:ECHO_LOOP_DATA_DIR = Join-Path $proj 'appdata'
 
+# 启动并挂一个握手进程：等 App 退出后比对数据有没有变，变了就把母本刷新到 D:\EchoLoopDataBackup\数据
+function Start-AppWithSync {
+  & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '启动App.ps1') -ExePath $exe | Out-Null
+}
+
 function Start-App {
   if (Test-Path $exe) {
-    Start-Process $exe
+    Start-AppWithSync
     exit 0
   }
   Write-Host '尚未编译，正在构建（首次约需 2-5 分钟）...'
@@ -43,7 +48,7 @@ function Start-App {
   $code = $LASTEXITCODE
   Pop-Location
   if ($code -ne 0) { Write-Host '构建失败，见上面报错。'; Read-Host '按回车退出'; exit 1 }
-  Start-Process $exe
+  Start-AppWithSync
   exit 0
 }
 

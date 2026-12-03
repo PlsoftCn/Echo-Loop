@@ -44,11 +44,14 @@ foreach ($d in (Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Name -ne 
 function Find-ExportedData {
   foreach ($r in $exportRoots) {
     if (-not (Test-Path $r)) { continue }
-    # 1) <导出>\数据\appdata-*.zip（最新）
+    # 1) <导出>\数据\appdata.zip（母本最新快照，优先）
+    $cur = Join-Path $r '数据\appdata.zip'
+    if (Test-Path $cur) { return $cur }
+    # 2) <导出>\数据\appdata-*.zip（按时间取最新）
     $z = Get-ChildItem (Join-Path $r '数据') -Filter 'appdata-*.zip' -File -ErrorAction SilentlyContinue |
          Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($z) { return $z.FullName }
-    # 2) <导出>\Echo-Loop\appdata
+    # 3) <导出>\Echo-Loop\appdata
     $p = Join-Path $r 'Echo-Loop\appdata'
     if (Test-Path (Join-Path $p 'echo_loop.db')) { return $p }
   }

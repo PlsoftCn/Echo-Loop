@@ -14,8 +14,8 @@
 # 不导出：build\（8 GB 本机产物）、.dart_tool\（可重建）
 
 param(
-  # 留空则导到 D:\EchoLoopDataBackup
-  [string]$Target = 'D:\EchoLoopDataBackup',
+  # 留空则导到 D:\EchoLoopExport（D:\EchoLoopDataBackup 只放素材数据，不再放源码）
+  [string]$Target = 'D:\EchoLoopExport',
   # 留空则取 <根目录>\tools\flutter
   [string]$FlutterRoot = '',
   # 留空则取 <根目录>\tools
@@ -74,34 +74,24 @@ if ($WithFlutter) {
 }
 
 # ---------- 应用数据 ----------
-$dataDir = Join-Path $proj 'appdata'
+# 数据的唯一母本在 D:\EchoLoopDataBackup\数据\（程序退出后自动同步）。
+# 这里不重复打包 appdata，直接拷母本快照，避免出现"两份不一样的数据"。
+$motherData = 'D:\EchoLoopDataBackup\数据'
+$motherBak = 'D:\EchoLoopDataBackup\数据备份'
 $dstData = Join-Path $Target '数据'
-if (Test-Path (Join-Path $dataDir 'echo_loop.db')) {
-  New-Item -ItemType Directory -Force -Path $dstData | Out-Null
-  $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-  $dataZip = Join-Path $dstData "appdata-$stamp.zip"
-  Write-Host "打包应用数据 -> $dataZip"
-  # 先关掉 App，否则 db 可能被占用
-  $procs = Get-CimInstance Win32_Process -Filter "Name='echo_loop.exe'" -ErrorAction SilentlyContinue
-  if ($procs) {
-    Write-Host '  Echo Loop 正在运行，先关闭...'
-    $procs | ForEach-Object { Invoke-CimMethod -InputObject $_ -MethodName Terminate -ErrorAction SilentlyContinue | Out-Null }
-    Start-Sleep -Seconds 2
-  }
-  if (Test-Path $dataZip) { Remove-Item $dataZip -Force }
-  Compress-Archive -Path (Join-Path $dataDir '*') -DestinationPath $dataZip -CompressionLevel Optimal -Force
-  $mb = [math]::Round((Get-Item $dataZip).Length / 1MB, 1)
-  Write-Host "  数据已打包：$mb MB"
 
-  # 历史备份一起带走，新机器能按编号往回退
-  $bakDir = Join-Path $proj '数据备份'
-  if (Test-Path $bakDir) {
-    $dstBak = Join-Path $Target '数据备份'
-    Write-Host "复制历史备份 -> $dstBak"
-    robocopy $bakDir $dstBak /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+if (Test-Path $motherData) {
+  Write-Host "复制数据母本 -> $dstData"
+  New-Item -ItemType Directory -Force -Path $dstData | Out-Null
+  robocopy $motherData $dstData /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+  if (Test-Path $motherBak) {
+    robocopy $motherBak (Join-Path $Target '数据备份') /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+  }
+  if (-not (Test-Path (Join-Path $dstData 'appdata.zip'))) {
+    Write-Warning '母本里还没有 appdata.zip，先运行一次程序或执行 本地适配\数据同步.ps1'
   }
 } else {
-  Write-Warning "没找到 $dataDir\echo_loop.db，跳过数据导出"
+  Write-Warning "没找到数据母本：$motherData（跳过数据导出）"
 }
 
 $size = [math]::Round(((Get-ChildItem $Target -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum) / 1GB, 2)

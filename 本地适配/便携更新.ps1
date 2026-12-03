@@ -27,7 +27,10 @@ function Stop-App {
 
 function Start-App {
   $exe = Join-Path $app 'echo_loop.exe'
-  if (Test-Path $exe) { Start-Process $exe; Write-Host '已启动。' }
+  if (Test-Path $exe) {
+    & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '启动App.ps1') -ExePath $exe | Out-Null
+    Write-Host '已启动。'
+  }
   else { Write-Host "没找到 $exe" }
 }
 

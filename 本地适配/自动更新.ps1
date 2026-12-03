@@ -113,7 +113,7 @@ if ($offline) {
   Write-Log '上游和 origin 都连不上（网络问题），本次跳过更新，本地代码未改动。'
   if (-not $Force -and (Test-Path $appExe)) {
     Write-Log '直接启动现有版本。'
-    Start-Process $appExe
+    & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '启动App.ps1') -ExePath $appExe | Out-Null
     exit 0
   }
   Write-Log '继续用本地代码编译（-Force 指定）。'
@@ -148,7 +148,7 @@ if ($before -eq $after -and -not $NoBuild -and -not $Force) {
   $appExe = Join-Path $proj 'build\windows\x64\runner\Release\echo_loop.exe'
   if (Test-Path $appExe) {
     Write-Log '已是最新版本，无需编译，直接启动。'
-    Start-Process $appExe
+    & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '启动App.ps1') -ExePath $appExe | Out-Null
     exit 0
   }
   Write-Log '已是最新版本，但没有编译产物，继续编译...'
@@ -212,6 +212,6 @@ Write-Log "编译成功：$appExe（$size MB）"
 if (Test-Path $bakDir) { Write-Log '上一版已保留在 build\windows\x64\runner\Release.prev（可手动回滚）' }
 
 Write-Log '正在启动 Echo Loop ...'
-Start-Process $appExe
+& pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '启动App.ps1') -ExePath $appExe | Out-Null
 Write-Log '更新完成。'
 exit 0
