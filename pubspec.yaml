@@ -170,6 +170,11 @@ dev_dependencies:
 dependency_overrides:
   charset_converter:
     path: third_party/charset_converter
+  # Windows 上该插件直接 new PathProviderWindows()，绕过可重定向的平台接口，
+  # 导致 shared_preferences.json 固定落在 %APPDATA%。本地副本改为走
+  # PathProviderPlatform.instance，让数据目录重定向对它同样生效。
+  shared_preferences_windows:
+    path: third_party/shared_preferences_windows
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
