@@ -23,10 +23,13 @@ $proj = Split-Path -Parent $here
 if (-not $Target) { $Target = Join-Path $proj 'appdata' }
 if (-not $RescueDir) { $RescueDir = Join-Path $proj '待重新导入' }
 
-function Write-Step($msg) { Write-Host $msg }
+# 用 .NET 控制台直写：Write-Host 在 chcp 65001 的 cmd 窗口里会把全角字符画出重影
+function Write-Step($msg) {
+  try { [Console]::WriteLine($msg) } catch { Write-Host $msg }
+}
 
 # ---------- 1. 关闭运行中的 App ----------
-$procs = Get-CimInstance Win32_Process -Filter "Name='echo_loop.exe'" -ErrorAction SilentlyContinue
+$procs = @(Get-CimInstance Win32_Process -Filter "Name='echo_loop.exe'" -ErrorAction SilentlyContinue)
 if ($procs) {
   Write-Step "检测到 Echo Loop 正在运行（$($procs.Count) 个进程），先关闭..."
   $procs | ForEach-Object { Invoke-CimMethod -InputObject $_ -MethodName Terminate -ErrorAction SilentlyContinue | Out-Null }
