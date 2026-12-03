@@ -35,16 +35,40 @@ if ($procs) {
 
 # ---------- 2. 确定数据来源 ----------
 $tempExtract = $null
+# 导出目录（导出到U盘.ps1 的默认落点 / U 盘同名目录）
+$exportRoots = @('D:\EchoLoopDataBackup')
+foreach ($d in (Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Name -ne 'C' })) {
+  $exportRoots += (Join-Path "$($d.Name):\" 'EchoLoopDataBackup')
+}
+
+function Find-ExportedData {
+  foreach ($r in $exportRoots) {
+    if (-not (Test-Path $r)) { continue }
+    # 1) <导出>\数据\appdata-*.zip（最新）
+    $z = Get-ChildItem (Join-Path $r '数据') -Filter 'appdata-*.zip' -File -ErrorAction SilentlyContinue |
+         Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($z) { return $z.FullName }
+    # 2) <导出>\Echo-Loop\appdata
+    $p = Join-Path $r 'Echo-Loop\appdata'
+    if (Test-Path (Join-Path $p 'echo_loop.db')) { return $p }
+  }
+  return $null
+}
+
 if (-not $Source) {
+  $found = Find-ExportedData
   $appData = Join-Path $env:APPDATA 'top.valuespot\Echo Loop'
-  if (Test-Path (Join-Path $appData 'echo_loop.db')) {
+  if ($found) {
+    $Source = $found
+    Write-Step "自动识别到导出数据：$Source"
+  } elseif (Test-Path (Join-Path $appData 'echo_loop.db')) {
     $Source = $appData
     Write-Step "自动识别到旧数据：$Source"
   } else {
     Write-Host ''
     Write-Host '没找到可导入的数据。请显式指定来源：'
     Write-Host '  pwsh -File 本地适配\导入数据.ps1 -Source "D:\你要导入的文件夹"'
-    Write-Host "  （默认会去 $appData 找，那里没有 echo_loop.db）"
+    Write-Host "  （已查过 $($exportRoots -join '、') 和 $appData）"
     exit 1
   }
 }
