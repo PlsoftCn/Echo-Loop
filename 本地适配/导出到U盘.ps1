@@ -41,7 +41,15 @@ if ($rc -ge 8) { Write-Warning "robocopy 返回 $rc，可能有问题" }
 $envFile = Join-Path $dst '.dev.env'
 if (Test-Path $envFile) { Write-Host '  .dev.env 已包含' } else { Write-Warning '  源目录没有 .dev.env，新机器需自行生成或填写密钥' }
 
-Write-Host "导出 tools"
+# 仓库外的「我的补充」：素材、代码补丁、笔记，一并带走
+$myExtra = Join-Path $root '我的补充'
+if (Test-Path $myExtra) {
+  $dstExtra = Join-Path $Target '我的补充'
+  Write-Host "导出我的补充 -> $dstExtra"
+  robocopy $myExtra $dstExtra /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+}
+
+Write-Host '导出 tools'
 $dstTools = Join-Path $Target 'tools'
 New-Item -ItemType Directory -Force -Path $dstTools | Out-Null
 foreach ($f in 'nuget.exe') {
