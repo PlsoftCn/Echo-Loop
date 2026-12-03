@@ -12,6 +12,8 @@
 param(
   [string]$Source = '',
   [string]$Target = '',
+  # 导入前那批素材的抢救目录，默认 <项目>\待重新导入
+  [string]$RescueDir = '',
   [switch]$NoBackup
 )
 
@@ -19,6 +21,7 @@ $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $proj = Split-Path -Parent $here
 if (-not $Target) { $Target = Join-Path $proj 'appdata' }
+if (-not $RescueDir) { $RescueDir = Join-Path $proj '待重新导入' }
 
 function Write-Step($msg) { Write-Host $msg }
 
@@ -103,5 +106,32 @@ Write-Host ("  数据库   : " + $(if (Test-Path $db) { "已导入（$(('{0:N1}'
 Write-Host "  音频文件 : $audioCount 个"
 Write-Host "  总计     : $totalMB MB"
 Write-Host "  位置     : $Target"
+
+# ---------- 6. 抢救导入前那批素材 ----------
+# 场景：先在新环境用 App 加了自己的素材，再来导入旧数据。整体替换会让那批素材的
+# 数据库记录消失（文件还在备份里）。这里把它们挑出来单独放一处，用户拖回 App 重导即可。
+if ($bak -and (Test-Path (Join-Path $bak 'audios'))) {
+  $bakAudio = Join-Path $bak 'audios'
+  $newAudio = Join-Path $Target 'audios'
+  $rescue = $RescueDir
+  $rescued = @()
+  foreach ($f in Get-ChildItem $bakAudio -Recurse -File) {
+    $rel = $f.FullName.Substring($bakAudio.Length).TrimStart('\')
+    if (-not (Test-Path (Join-Path $newAudio $rel))) { $rescued += [pscustomobject]@{ File = $f; Rel = $rel } }
+  }
+  if ($rescued.Count -gt 0) {
+    New-Item -ItemType Directory -Force -Path $rescue | Out-Null
+    foreach ($r in $rescued) {
+      $dstFile = Join-Path $rescue $r.File.Name
+      if (-not (Test-Path $dstFile)) { Copy-Item $r.File.FullName $dstFile -Force }
+    }
+    Write-Host ''
+    Write-Host "注意：有 $($rescued.Count) 个素材只存在于导入前的库里，已复制到："
+    Write-Host "  $rescue"
+    Write-Host '这些文件需要你在 App 里「添加 → 从本地文件」重新导入一次，才会回到素材列表。'
+    Write-Host '（原文件同时保留在备份目录里，不会丢）'
+  }
+}
+
 Write-Host ''
 Write-Host '接下来双击「启动Echo-Loop.bat」即可。'
