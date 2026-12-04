@@ -5055,6 +5055,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get retellAiReviewRetry => 'Retry';
 
   @override
+  String get retellAiReviewLocalModelMissing =>
+      'No offline speech model yet. Download one in Settings → Speech recognition, then try again.';
+
+  @override
+  String get retellAiReviewLocalEmptyTranscript =>
+      'No speech detected. Move closer to the microphone and retell it again.';
+
+  @override
   String get retellAiReviewError =>
       'The AI review could not be completed. Please try again.';
 

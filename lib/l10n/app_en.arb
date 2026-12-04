@@ -2334,6 +2334,8 @@
   "retellAiReviewEvaluating": "Evaluating…",
   "retellAiReviewGenerating": "Generating…",
   "retellAiReviewRetry": "Retry",
+  "retellAiReviewLocalModelMissing": "No offline speech model yet. Download one in Settings → Speech recognition, then try again.",
+  "retellAiReviewLocalEmptyTranscript": "No speech detected. Move closer to the microphone and retell it again.",
   "retellAiReviewError": "The AI review could not be completed. Please try again.",
   "retellAiReviewAudioPreparationError": "Couldn't prepare the recording for AI review.",
   "retellAiReviewAudioTooLarge": "The prepared recording exceeds the 2 MB limit.",

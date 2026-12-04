@@ -26,9 +26,12 @@ String retellReviewErrorMessage(
   String? errorCode, {
   AiQuotaRejectionReason quotaReason = AiQuotaRejectionReason.exhausted,
 }) => switch (errorCode) {
-  'audio_preparation_failed' => l10n.retellAiReviewAudioPreparationError,
+  'audio_preparation_failed' || 'local_decode_failed' =>
+    l10n.retellAiReviewAudioPreparationError,
   'audio_too_large' => l10n.retellAiReviewAudioTooLarge,
   'auth_required' => l10n.retellAiReviewSignInRequiredTitle,
+  'local_model_missing' => l10n.retellAiReviewLocalModelMissing,
+  'local_empty_transcript' => l10n.retellAiReviewLocalEmptyTranscript,
   'quota_exceeded' => aiQuotaTitleFor(
     l10n,
     PremiumFeature.aiRetellReview,

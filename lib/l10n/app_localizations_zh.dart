@@ -4809,6 +4809,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get retellAiReviewRetry => '重试';
 
   @override
+  String get retellAiReviewLocalModelMissing =>
+      '还没有下载离线语音识别模型。请到「设置 → 语音识别」下载一个模型，再回来评估。';
+
+  @override
+  String get retellAiReviewLocalEmptyTranscript => '没识别到语音。靠近麦克风，把这段再复述一次。';
+
+  @override
   String get retellAiReviewError => 'AI 评估未能完成，请重试。';
 
   @override

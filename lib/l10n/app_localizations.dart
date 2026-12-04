@@ -8954,6 +8954,18 @@ abstract class AppLocalizations {
   /// **'Retry'**
   String get retellAiReviewRetry;
 
+  /// No description provided for @retellAiReviewLocalModelMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'No offline speech model yet. Download one in Settings → Speech recognition, then try again.'**
+  String get retellAiReviewLocalModelMissing;
+
+  /// No description provided for @retellAiReviewLocalEmptyTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'No speech detected. Move closer to the microphone and retell it again.'**
+  String get retellAiReviewLocalEmptyTranscript;
+
   /// No description provided for @retellAiReviewError.
   ///
   /// In en, this message translates to:

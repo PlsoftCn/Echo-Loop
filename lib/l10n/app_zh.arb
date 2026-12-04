@@ -1972,6 +1972,8 @@
   "retellAiReviewEvaluating": "正在评估…",
   "retellAiReviewGenerating": "正在生成…",
   "retellAiReviewRetry": "重试",
+  "retellAiReviewLocalModelMissing": "还没有下载离线语音识别模型。请到「设置 → 语音识别」下载一个模型，再回来评估。",
+  "retellAiReviewLocalEmptyTranscript": "没识别到语音。靠近麦克风，把这段再复述一次。",
   "retellAiReviewError": "AI 评估未能完成，请重试。",
   "retellAiReviewAudioPreparationError": "无法准备评估所需的录音文件。",
   "retellAiReviewAudioTooLarge": "转换后的录音超过 2 MB 限制。",

@@ -473,7 +473,9 @@ class _RetellPlayerScreenState extends ConsumerState<RetellPlayerScreen>
     if (!mounted || _isExiting) return;
     // 流一有返回就开弹窗：`meta` 首帧（转录）已在 client 层独立成帧，
     // 因此这里的「首个带 evaluation 的帧」就是服务端最早的一次推送。
-    if (next.phase == RetellReviewEvaluationPhase.streaming &&
+    // 本地评估没有流式过程（loading → completed），同样在这里一次性打开。
+    if ((next.phase == RetellReviewEvaluationPhase.streaming ||
+            next.phase == RetellReviewEvaluationPhase.completed) &&
         previous?.evaluation == null &&
         next.evaluation != null) {
       unawaited(_openRetellReviewSheet());

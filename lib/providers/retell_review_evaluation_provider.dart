@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,9 +17,13 @@ import '../features/subscription/providers/subscription_controller.dart';
 import '../models/retell_review_evaluation.dart';
 import '../models/retell_review_sample.dart';
 import '../services/app_logger.dart';
+import '../services/local_retell_review_evaluator.dart';
 import '../services/retell_review_audio_preparer.dart';
 import '../services/sentence_ai_api_client.dart';
 import '../services/runtime_endpoint_router.dart';
+import 'asr_engine_provider.dart';
+import 'local_transcription_task_provider.dart';
+import 'offline_asr_settings_provider.dart';
 
 const _maxReviewAudioBytes = 2 * 1024 * 1024;
 
@@ -57,6 +62,15 @@ class RetellReviewAudioTooLargeException implements Exception {
 /// 临时音频准备服务的注入点。
 final retellReviewAudioPreparerProvider = Provider<RetellReviewAudioPreparer>(
   (_) => FfmpegRetellReviewAudioPreparer(),
+);
+
+/// 本地评估（离线识别 + 本地评分）的注入点。
+final localRetellReviewEvaluatorProvider = Provider<LocalRetellReviewEvaluator>(
+  (ref) => LocalRetellReviewEvaluator(
+    transcode: ref.read(localTranscriptionTranscodeServiceProvider),
+    modelManager: ref.read(asrModelManagerProvider),
+    engineFactory: ref.read(localTranscriptionEngineFactoryProvider),
+  ),
 );
 
 /// 复述 AI 评估 controller。
@@ -109,8 +123,14 @@ class RetellReviewEvaluationController
         .value
         ?.accessToken;
     if (accessToken == null || accessToken.isEmpty) {
-      AppLogger.log('RetellReview', '评估需要登录态，未取到 access token');
-      _failFast(attemptKey, 'auth_required');
+      // 未登录不再拦成「需要登录」：改走完全本地的识别 + 评分，
+      // 不依赖账号、不消耗额度。
+      AppLogger.log('RetellReview', '无登录态，改走本地评估');
+      await _evaluateLocally(
+        attemptKey: attemptKey,
+        recordingPath: recordingPath,
+        originalText: originalText,
+      );
       return;
     }
     if (!ref.read(featureAccessProvider(PremiumFeature.aiRetellReview))) {
@@ -206,6 +226,45 @@ class RetellReviewEvaluationController
         }
       }
       if (identical(_cancelToken, cancelToken)) _cancelToken = null;
+    }
+  }
+
+  /// 本地评估：录音 → 离线 ASR 转录 → 本地评分。
+  ///
+  /// 与云端路径互斥：只有没有登录令牌时才走这里，因此不涉及额度、不上传音频。
+  Future<void> _evaluateLocally({
+    required String attemptKey,
+    required String recordingPath,
+    required String originalText,
+  }) async {
+    final generation = ++_generation;
+    _cancelActiveRequest();
+    state = RetellReviewEvaluationState(
+      attemptKey: attemptKey,
+      phase: RetellReviewEvaluationPhase.loading,
+    );
+    try {
+      final evaluation = await ref
+          .read(localRetellReviewEvaluatorProvider)
+          .evaluate(
+            audio: File(recordingPath),
+            originalText: originalText,
+            model: ref.read(offlineAsrSettingsProvider).selectedModel,
+            languageCode:
+                PlatformDispatcher.instance.locale.languageCode,
+          );
+      if (!_isCurrent(generation, attemptKey)) return;
+      state = RetellReviewEvaluationState(
+        attemptKey: attemptKey,
+        phase: RetellReviewEvaluationPhase.completed,
+        evaluation: evaluation,
+      );
+    } on LocalRetellReviewException catch (error) {
+      AppLogger.log('RetellReview', '本地评估不可用: ${error.code}');
+      _setFailure(generation, attemptKey, error.code);
+    } on Object catch (error, stackTrace) {
+      AppLogger.log('RetellReview', '本地评估失败: $error $stackTrace');
+      _setFailure(generation, attemptKey, 'request_failed');
     }
   }
 
