@@ -1,4 +1,4 @@
-# ASCII 入口：让「文本转素材.bat」不必在批处理里写中文路径。
+﻿# ASCII 入口：让「文本转素材.bat」不必在批处理里写中文路径。
 # 真正的实现在 本地适配\文本转素材.ps1；这里只做参数转发。
 param(
   [Parameter(Mandatory = $true)][string]$Path,
