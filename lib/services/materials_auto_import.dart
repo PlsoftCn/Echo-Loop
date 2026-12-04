@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
@@ -83,6 +84,14 @@ Future<void> runMaterialsAutoImportIfRequested(WidgetRef ref) async {
     await library.loadLibrary();
   }
 
+  // 素材库首页是「合集」列表：不建合集的话，导入的素材在界面里根本无处可见。
+  // 这里保证有一个固定合集，把本次导入（含已存在的重复项）全部挂进去。
+  final collectionList = ref.read(collectionListProvider.notifier);
+  if (ref.read(collectionListProvider).collections.isEmpty) {
+    await collectionList.loadCollections();
+  }
+  final collectionId = await _ensureMaterialsCollection(ref, collectionList, line);
+
   final dataDir = await getAppDataDirectory();
   final tmpDir = Directory(p.join(dataDir.path, 'tmp', 'audio_import'));
   await tmpDir.create(recursive: true);
@@ -91,6 +100,7 @@ Future<void> runMaterialsAutoImportIfRequested(WidgetRef ref) async {
   var added = 0;
   var skipped = 0;
   var failed = 0;
+  final touchedIds = <String>[];
 
   for (final name in audioNames) {
     final file = byName[name]!;
@@ -121,17 +131,25 @@ Future<void> runMaterialsAutoImportIfRequested(WidgetRef ref) async {
         ),
         audioLibrary: library,
         audioLibraryState: ref.read(audioLibraryProvider),
-        collectionList: ref.read(collectionListProvider.notifier),
+        collectionList: collectionList,
         collectionState: ref.read(collectionListProvider),
+        collectionId: collectionId,
       );
 
       switch (result) {
         case AudioRegistrationAdded(:final item):
           added++;
+          touchedIds.add(item.id);
           line('已导入：$displayName');
           await _attachSubtitle(ref, item, byName, pairing[name], line);
         case AudioRegistrationDuplicate(:final existingName):
           skipped++;
+          final existing = ref
+              .read(audioLibraryProvider)
+              .audioItems
+              .where((a) => a.name == existingName)
+              .firstOrNull;
+          if (existing != null) touchedIds.add(existing.id);
           line('已存在，跳过：$displayName（库中：$existingName）');
       }
     } catch (error) {
@@ -140,11 +158,49 @@ Future<void> runMaterialsAutoImportIfRequested(WidgetRef ref) async {
     }
   }
 
+  // 重复项也要补齐合集归属，否则界面里依旧找不到。
+  if (collectionId != null && touchedIds.isNotEmpty) {
+    await collectionList.addAudiosToCollection(collectionId, touchedIds);
+  }
+
   line('完成：新增 $added 个，重复跳过 $skipped 个，失败 $failed 个。');
+  if (collectionId != null) line('已归入合集：$_materialsCollectionName');
   await _writeReport(report);
 
   // 标记已处理，避免同一次启动里再次触发。
   PortablePathProvider.consumeAutoImportRequest();
+}
+
+/// 素材合集名称：导入的素材统一归到这里，素材库首页才能看到。
+const _materialsCollectionName = '我的素材';
+
+/// 找到（没有就建）素材合集，返回其 id；失败返回 null（素材仍会入库，只是暂不归集）。
+Future<String?> _ensureMaterialsCollection(
+  WidgetRef ref,
+  CollectionList collectionList,
+  void Function(String) line,
+) async {
+  try {
+    final existing = ref
+        .read(collectionListProvider)
+        .collections
+        .where((c) => c.name == _materialsCollectionName)
+        .firstOrNull;
+    if (existing != null) return existing.id;
+    await collectionList.createCollection(_materialsCollectionName);
+    final created = ref
+        .read(collectionListProvider)
+        .collections
+        .where((c) => c.name == _materialsCollectionName)
+        .firstOrNull;
+    if (created != null) {
+      line('已创建合集：$_materialsCollectionName');
+      return created.id;
+    }
+  } catch (error) {
+    line('合集处理失败（素材仍会入库）：$error');
+  }
+  return null;
 }
 
 /// 同名（去扩展名）字幕一并入库；失败只记一行，不影响音频本身。
