@@ -1,9 +1,8 @@
 @echo off
-chcp 65001 >nul
+setlocal
 title Echo Loop - Data Backup / Restore
-pushd "%~dp0"
+cd /d "%~dp0"
 set "APP_DIR=%CD%"
-popd
 
 where pwsh >nul 2>nul
 if not errorlevel 1 (
@@ -18,56 +17,37 @@ echo ============================================
 echo    Echo Loop  -  Data Backup / Restore
 echo ============================================
 echo.
-echo   1. Backup now      (zip into .\数据备份)
+echo   1. Backup now                 (zip, keep newest 20)
 echo   2. List backups
 echo   3. Restore latest
 echo   4. Restore by number
 echo   5. Open backup folder
-echo   6. Sync now to D:\EchoLoopDataBackup  ^(data mother copy^)
+echo   6. Sync mother copy now       (snapshot + history)
+echo   7. Status overview            (size / counts / mother copy)
+echo   8. Import materials into app  (materials folder to library)
+echo   9. Clean old appdata.bak      (keep the newest 1)
+echo   R. Restore from mother copy
 echo   0. Exit
 echo.
 set "CH="
-set /p CH=Choose [1-5,0]:
-if "%CH%"=="1" goto b1
-if "%CH%"=="2" goto b2
-if "%CH%"=="3" goto b3
-if "%CH%"=="4" goto b4
-if "%CH%"=="5" goto b5
-if "%CH%"=="6" goto b6
+set /p CH=Choose [0-9,R]:
 if "%CH%"=="0" exit /b 0
-goto menu
+if "%CH%"=="" goto menu
 
-:b1
-%PS% -NoProfile -ExecutionPolicy Bypass -File "%APP_DIR%\本地适配\备份恢复.ps1" -Mode Backup
-pause
-goto menu
-
-:b2
-%PS% -NoProfile -ExecutionPolicy Bypass -File "%APP_DIR%\本地适配\备份恢复.ps1" -Mode List
-pause
-goto menu
-
-:b3
-%PS% -NoProfile -ExecutionPolicy Bypass -File "%APP_DIR%\本地适配\备份恢复.ps1" -Mode Restore
+if /i "%CH%"=="4" goto b4
+%PS% -NoProfile -ExecutionPolicy Bypass -File "%APP_DIR%\backup.ps1" %CH%
+echo.
 pause
 goto menu
 
 :b4
-%PS% -NoProfile -ExecutionPolicy Bypass -File "%APP_DIR%\本地适配\备份恢复.ps1" -Mode List
+%PS% -NoProfile -ExecutionPolicy Bypass -File "%APP_DIR%\backup.ps1" 2
 echo.
 set "IDX="
-set /p IDX=Which number to restore:
+set /p IDX=Which number to restore (Enter = cancel):
 if "%IDX%"=="" goto menu
-%PS% -NoProfile -ExecutionPolicy Bypass -File "%APP_DIR%\本地适配\备份恢复.ps1" -Mode Restore -Index %IDX%
+%PS% -NoProfile -ExecutionPolicy Bypass -File "%APP_DIR%\backup.ps1" 4 %IDX%
+echo.
+echo Tip: menu 8 can re-import the materials folder after restoring.
 pause
-goto menu
-
-:b6
-%PS% -NoProfile -ExecutionPolicy Bypass -File "%APP_DIR%\本地适配\数据同步.ps1"
-pause
-goto menu
-
-:b5
-if not exist "%APP_DIR%\数据备份" mkdir "%APP_DIR%\数据备份"
-start "" "%APP_DIR%\数据备份"
 goto menu
