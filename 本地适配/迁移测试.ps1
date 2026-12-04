@@ -11,6 +11,11 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+# 本机可能没装 PowerShell 7（没有 pwsh）：起子进程时复用当前宿主，避免 CommandNotFoundException
+$PSHostExe = (Get-Process -Id $PID -ErrorAction SilentlyContinue).Path
+if (-not $PSHostExe) {
+  $PSHostExe = if ($PSVersionTable.PSEdition -eq 'Core') { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
+}
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $proj = Split-Path -Parent $here
 $root = Split-Path -Parent $proj
@@ -68,7 +73,7 @@ Check '造出 2 个音频 + 数据库' ((Get-ChildItem (Join-Path $importSrc 'au
 
 # ---------- 测试 1：一键导入 ----------
 Write-Host '[3] 一键导入旧数据'
-& pwsh -NoProfile -File (Join-Path $newProj '本地适配\导入数据.ps1') -Source $importSrc -RescueDir (Join-Path $sandbox 'rescue') *> $null
+& $PSHostExe -NoProfile -File (Join-Path $newProj '本地适配\导入数据.ps1') -Source $importSrc -RescueDir (Join-Path $sandbox 'rescue') *> $null
 $t1db = Test-Path (Join-Path $newProj 'appdata\echo_loop.db')
 $t1audio = (Get-ChildItem (Join-Path $newProj 'appdata\audios') -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
 Check '数据库导入到 <项目>\appdata' $t1db
@@ -80,7 +85,7 @@ Write-Host '[4] 整个文件夹搬到另一个路径'
 $moved = Join-Path $sandbox ('Moved-' + (Get-Random -Maximum 999))
 Move-Item -LiteralPath $newPc -Destination $moved -Force
 $movedProj = Join-Path $moved 'Echo-Loop'
-& pwsh -NoProfile -File (Join-Path $movedProj '本地适配\导入数据.ps1') -Source $importSrc -RescueDir (Join-Path $sandbox 'rescue2') *> $null
+& $PSHostExe -NoProfile -File (Join-Path $movedProj '本地适配\导入数据.ps1') -Source $importSrc -RescueDir (Join-Path $sandbox 'rescue2') *> $null
 $movedDb = Test-Path (Join-Path $movedProj 'appdata\echo_loop.db')
 $movedAudio = (Get-ChildItem (Join-Path $movedProj 'appdata\audios') -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
 Check '搬走之后脚本仍然工作（相对路径推导正确）' $movedDb

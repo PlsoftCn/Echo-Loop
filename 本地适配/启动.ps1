@@ -12,6 +12,11 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+# 本机可能没装 PowerShell 7（没有 pwsh）：起子进程时复用当前宿主，避免 CommandNotFoundException
+$PSHostExe = (Get-Process -Id $PID -ErrorAction SilentlyContinue).Path
+if (-not $PSHostExe) {
+  $PSHostExe = if ($PSVersionTable.PSEdition -eq 'Core') { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
+}
 $here = $PSScriptRoot
 $proj = Split-Path -Parent $here
 $root = Split-Path -Parent $proj
@@ -25,7 +30,7 @@ $env:ECHO_LOOP_DATA_DIR = Join-Path $proj 'appdata'
 
 # 启动并挂一个握手进程：等 App 退出后比对数据有没有变，变了就把母本刷新到 D:\EchoLoopDataBackup\数据
 function Start-AppWithSync {
-  & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '启动App.ps1') -ExePath $exe | Out-Null
+  & $PSHostExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '启动App.ps1') -ExePath $exe | Out-Null
 }
 
 function Start-App {
@@ -105,7 +110,7 @@ git --no-pager log --oneline "HEAD..upstream/$Branch" 2>$null | Select-Object -F
 Write-Host ''
 $answer = Read-Host '现在更新吗？（更新会自动关掉当前程序并重新编译，Y/N，默认 N）'
 if ($answer -match '^[Yy]') {
-  & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '自动更新.ps1')
+  & $PSHostExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '自动更新.ps1')
   exit $LASTEXITCODE
 }
 

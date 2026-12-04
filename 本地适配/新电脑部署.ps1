@@ -12,6 +12,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# 本机可能没装 PowerShell 7（没有 pwsh）：起子进程时复用当前宿主，避免 CommandNotFoundException
+$PSHostExe = (Get-Process -Id $PID -ErrorAction SilentlyContinue).Path
+if (-not $PSHostExe) {
+  $PSHostExe = if ($PSVersionTable.PSEdition -eq 'Core') { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
+}
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $proj = Split-Path -Parent $here
 $root = Split-Path -Parent $proj
@@ -45,7 +50,7 @@ if ($LASTEXITCODE -ne 0) { Write-Warning 'flutter doctor 有未通过项，见�
 # 3. 依赖 + 本地适配（nuget 由补丁脚本按需下载）
 Write-Host '--- flutter pub get ---'
 & flutter pub get
-& pwsh -NoProfile -File (Join-Path $here 'apply_local_fixes.ps1') -ToolsDir $ToolsDir
+& $PSHostExe -NoProfile -File (Join-Path $here 'apply_local_fixes.ps1') -ToolsDir $ToolsDir
 
 # 4. .dev.env 检查（不进 git，需要手工从旧电脑复制）
 $envFile = Join-Path $proj '.dev.env'

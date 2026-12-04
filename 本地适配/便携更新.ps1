@@ -10,6 +10,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# 本机可能没装 PowerShell 7（没有 pwsh）：起子进程时复用当前宿主，避免 CommandNotFoundException
+$PSHostExe = (Get-Process -Id $PID -ErrorAction SilentlyContinue).Path
+if (-not $PSHostExe) {
+  $PSHostExe = if ($PSVersionTable.PSEdition -eq 'Core') { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
+}
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = Split-Path -Parent $here
 $app = Join-Path $root 'App'
@@ -28,7 +33,7 @@ function Stop-App {
 function Start-App {
   $exe = Join-Path $app 'echo_loop.exe'
   if (Test-Path $exe) {
-    & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '启动App.ps1') -ExePath $exe | Out-Null
+    & $PSHostExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '启动App.ps1') -ExePath $exe | Out-Null
     Write-Host '已启动。'
   }
   else { Write-Host "没找到 $exe" }

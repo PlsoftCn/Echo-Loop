@@ -15,7 +15,13 @@ if "%TARGET%"=="" (
   exit /b 1
 )
 
-pwsh -NoProfile -ExecutionPolicy Bypass -File "%~dp0text2media.ps1" -Path "%TARGET%" -Force
+where pwsh >nul 2>nul
+if not errorlevel 1 (
+  set "PS=pwsh"
+) else (
+  set "PS=powershell"
+)
+%PS% -NoProfile -ExecutionPolicy Bypass -File "%~dp0text2media.ps1" -Path "%TARGET%" -Force
 set "RC=%ERRORLEVEL%"
 
 echo.

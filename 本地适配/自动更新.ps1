@@ -18,6 +18,11 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+# 本机可能没装 PowerShell 7（没有 pwsh）：起子进程时复用当前宿主，避免 CommandNotFoundException
+$PSHostExe = (Get-Process -Id $PID -ErrorAction SilentlyContinue).Path
+if (-not $PSHostExe) {
+  $PSHostExe = if ($PSVersionTable.PSEdition -eq 'Core') { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
+}
 $here = $PSScriptRoot
 $proj = Split-Path -Parent $here
 $root = Split-Path -Parent $proj
@@ -124,7 +129,7 @@ if ($offline) {
   Say "Upstream and origin unreachable - skipping update, local code untouched." "上游和 origin 都连不上（网络问题），本次跳过更新，本地代码未改动。"
   if (-not $Force -and (Test-Path $appExe)) {
     Say "Launching the existing build." "直接启动现有版本。"
-    & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '启动App.ps1') -ExePath $appExe | Out-Null
+    & $PSHostExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '启动App.ps1') -ExePath $appExe | Out-Null
     exit 0
   }
   Say "Building from local code (-Force)." "继续用本地代码编译（-Force 指定）。"
@@ -159,7 +164,7 @@ if ($before -eq $after -and -not $NoBuild -and -not $Force) {
   $appExe = Join-Path $proj 'build\windows\x64\runner\Release\echo_loop.exe'
   if (Test-Path $appExe) {
     Say "Already up to date - launching without rebuild." "已是最新版本，无需编译，直接启动。"
-    & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '启动App.ps1') -ExePath $appExe | Out-Null
+    & $PSHostExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '启动App.ps1') -ExePath $appExe | Out-Null
     exit 0
   }
   Say "Already up to date but no build output - building ..." "已是最新版本，但没有编译产物，继续编译..."
@@ -178,7 +183,7 @@ if ($changedFiles -match 'pubspec\.(yaml|lock)') {
 }
 
 Say "Applying local patches ..." "正在应用本地适配补丁 ..."
-& pwsh -NoProfile -File (Join-Path $here 'apply_local_fixes.ps1') -ToolsDir $tools 2>&1 |
+& $PSHostExe -NoProfile -File (Join-Path $here 'apply_local_fixes.ps1') -ToolsDir $tools 2>&1 |
   ForEach-Object { Add-Content -LiteralPath $log -Value $_ -Encoding utf8 }
 if ($LASTEXITCODE -ne 0) { Fail "local patch script failed" "本地适配补丁执行失败" }
 
@@ -223,6 +228,6 @@ Say "Build OK: $appExe ($size MB)" "编译成功：$appExe（$size MB）"
 if (Test-Path $bakDir) { Say "Previous build kept at build\windows\x64\runner\Release.prev" "上一版已保留在 build\windows\x64\runner\Release.prev（可手动回滚）" }
 
 Say "Launching Echo Loop ..." "正在启动 Echo Loop ..."
-& pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '启动App.ps1') -ExePath $appExe | Out-Null
+& $PSHostExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here '启动App.ps1') -ExePath $appExe | Out-Null
 Say "Update finished." "更新完成。"
 exit 0

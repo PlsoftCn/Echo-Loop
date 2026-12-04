@@ -7,6 +7,11 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+# 本机可能没装 PowerShell 7（没有 pwsh）：起子进程时复用当前宿主，避免 CommandNotFoundException
+$PSHostExe = (Get-Process -Id $PID -ErrorAction SilentlyContinue).Path
+if (-not $PSHostExe) {
+  $PSHostExe = if ($PSVersionTable.PSEdition -eq 'Core') { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
+}
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $proj = Split-Path -Parent $here
 if (-not $ExePath) {
@@ -67,7 +72,7 @@ if (-not (Test-Path $flag)) {
 
 $p = Start-Process $ExePath -PassThru
 if ($p -and (Test-Path $SyncScript)) {
-  Start-Process pwsh -WindowStyle Hidden -ArgumentList @(
+  Start-Process $PSHostExe -WindowStyle Hidden -ArgumentList @(
     '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $SyncScript,
     '-Mode', 'Watch', '-WatchPid', $p.Id, '-Quiet', '-Dest', $Dest
   ) | Out-Null

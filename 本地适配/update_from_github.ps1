@@ -14,6 +14,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# 本机可能没装 PowerShell 7（没有 pwsh）：起子进程时复用当前宿主，避免 CommandNotFoundException
+$PSHostExe = (Get-Process -Id $PID -ErrorAction SilentlyContinue).Path
+if (-not $PSHostExe) {
+  $PSHostExe = if ($PSVersionTable.PSEdition -eq 'Core') { Join-Path $PSHOME 'pwsh.exe' } else { Join-Path $PSHOME 'powershell.exe' }
+}
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $proj = Split-Path -Parent $here
 $root = Split-Path -Parent $proj
@@ -57,7 +62,7 @@ Write-Host '正在 flutter pub get ...'
 if ($LASTEXITCODE -ne 0) { Write-Warning 'pub get 失败，请检查网络（镜像已设为 pub.flutter-io.cn）'; exit 1 }
 
 Write-Host '正在应用本地适配补丁 ...'
-& pwsh -NoProfile -File (Join-Path $here 'apply_local_fixes.ps1') -ToolsDir $tools
+& $PSHostExe -NoProfile -File (Join-Path $here 'apply_local_fixes.ps1') -ToolsDir $tools
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
 if ($NoBuild) { Write-Host '已更新到最新代码（未编译）。'; exit 0 }
