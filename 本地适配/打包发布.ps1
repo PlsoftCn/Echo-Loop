@@ -57,7 +57,7 @@ Set-Content -LiteralPath (Join-Path $stage 'VERSION.txt') -Value "$Version`n$(Ge
 
 # ---------- 脚本 ----------
 # 便携版不带 git，所以只拷不依赖仓库的脚本，更新走 便携更新.ps1
-foreach ($f in '备份恢复.ps1', '导入数据.ps1', '便携更新.ps1', '数据同步.ps1', '启动App.ps1') {
+foreach ($f in '导入数据.ps1', '便携更新.ps1', '数据同步.ps1', '启动App.ps1') {
   Copy-Item (Join-Path $here $f) (Join-Path $stage '本地适配') -Force
 }
 
@@ -87,42 +87,6 @@ if not errorlevel 1 ( set "PS=pwsh" ) else ( set "PS=powershell" )
 echo.
 pause
 popd
-'@
-  '备份恢复.bat' = @'
-@echo off
-chcp 65001 >nul
-title Echo Loop - Data Backup / Restore
-pushd "%~dp0"
-where pwsh >nul 2>nul
-if not errorlevel 1 ( set "PS=pwsh" ) else ( set "PS=powershell" )
-
-:menu
-cls
-echo ============================================
-echo    Echo Loop  -  Data Backup / Restore
-echo ============================================
-echo.
-echo   1. Backup now
-echo   2. List backups
-echo   3. Restore latest
-echo   4. Restore by number
-echo   5. Open backup folder
-echo   0. Exit
-echo.
-set "CH="
-set /p CH=Choose [1-5,0]:
-if "%CH%"=="1" %PS% -NoProfile -ExecutionPolicy Bypass -File "本地适配\备份恢复.ps1" -Mode Backup & pause & goto menu
-if "%CH%"=="2" %PS% -NoProfile -ExecutionPolicy Bypass -File "本地适配\备份恢复.ps1" -Mode List & pause & goto menu
-if "%CH%"=="3" %PS% -NoProfile -ExecutionPolicy Bypass -File "本地适配\备份恢复.ps1" -Mode Restore & pause & goto menu
-if "%CH%"=="4" (
-  set "IDX="
-  set /p IDX=Which number:
-  %PS% -NoProfile -ExecutionPolicy Bypass -File "本地适配\备份恢复.ps1" -Mode Restore -Index %IDX%
-  pause & goto menu
-)
-if "%CH%"=="5" ( if not exist "数据备份" mkdir "数据备份" & start "" "数据备份" & goto menu )
-if "%CH%"=="0" exit /b 0
-goto menu
 '@
   '导入数据.bat' = @'
 @echo off
@@ -179,9 +143,8 @@ Echo Loop 便携版 $Version
 不需要 Git、Flutter、Visual Studio。断网时它会提示用 -ZipPath 手动指定包。
 
 【数据出问题】
-双击 备份恢复.bat → 选 3 恢复最新备份。
-当前 appdata 会先改名成 appdata.bak-<时间>，选错了改回来就行。
-手工恢复：把 数据备份\ 里的 zip 解压成 appdata\ 即可。
+数据都在 <包根>\appdata\ 里，直接整个文件夹拷走就是一份备份。
+要换电脑：把整个包拷到新电脑，双击 导入数据.bat 把旧数据导进来即可。
 
 【撤销更新】
 更新前的旧程序留在 App.bak-<时间>\ ，改名回 App\ 即可回退。

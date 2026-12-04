@@ -48,14 +48,14 @@ Write-Host ''
 # ---------- 准备：搭出"新电脑"的目录结构 ----------
 Write-Host '[1] 搭新电脑目录'
 New-Item -ItemType Directory -Force -Path $newProj | Out-Null
-foreach ($f in '启动Echo-Loop.bat', '一键更新.bat', '导入数据.bat', '备份恢复.bat') {
+foreach ($f in '启动Echo-Loop.bat', '一键更新.bat', '导入数据.bat') {
   if (Test-Path (Join-Path $proj $f)) { Copy-Item (Join-Path $proj $f) $newProj -Force }
 }
 Copy-Item (Join-Path $proj '本地适配') (Join-Path $newProj '本地适配') -Recurse -Force
 # 项目根标记（自定位靠它）
 Copy-Item (Join-Path $proj 'pubspec.yaml') $newProj -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $newProj '.git') | Out-Null
-Check '目录结构就位（启动/更新/导入/备份 四个 bat + 本地适配/）' (Test-Path (Join-Path $newProj '本地适配\导入数据.ps1'))
+Check '目录结构就位（启动/更新/导入 三个 bat + 本地适配/）' (Test-Path (Join-Path $newProj '本地适配\导入数据.ps1'))
 
 # ---------- 准备：造一份"旧电脑数据" ----------
 Write-Host '[2] 造旧电脑数据'
@@ -74,44 +74,17 @@ $t1audio = (Get-ChildItem (Join-Path $newProj 'appdata\audios') -Recurse -File -
 Check '数据库导入到 <项目>\appdata' $t1db
 Check "音频文件数量正确（期望 2，实际 $t1audio）" ($t1audio -eq 2)
 
-# ---------- 测试 2：备份 ----------
-Write-Host '[4] 备份'
-& pwsh -NoProfile -File (Join-Path $newProj '本地适配\备份恢复.ps1') -Mode Backup *> $null
-$zips = @(Get-ChildItem (Join-Path $newProj '数据备份') -Filter '*.zip' -ErrorAction SilentlyContinue)
-Check "生成备份 zip（$($zips.Count) 个）" ($zips.Count -ge 1)
-$zipOK = $false
-if ($zips.Count -ge 1) {
-  Add-Type -AssemblyName System.IO.Compression.FileSystem
-  $z = [IO.Compression.ZipFile]::OpenRead($zips[0].FullName)
-  $names = $z.Entries.FullName
-  $zipOK = ($names -contains 'echo_loop.db') -and ($names -match 'audios').Count -gt 0
-  $z.Dispose()
-}
-Check '备份内容包含数据库与音频' $zipOK
-
-# ---------- 测试 3：改坏数据后恢复 ----------
-Write-Host '[5] 模拟误操作后恢复'
-[IO.File]::WriteAllText((Join-Path $newProj 'appdata\echo_loop.db'), 'BROKEN')
-[IO.File]::WriteAllText((Join-Path $newProj 'appdata\audios\imported\误建.mp3'), 'junk')
-& pwsh -NoProfile -File (Join-Path $newProj '本地适配\备份恢复.ps1') -Mode Restore *> $null
-$dbSize = (Get-Item (Join-Path $newProj 'appdata\echo_loop.db')).Length
-$junkGone = -not (Test-Path (Join-Path $newProj 'appdata\audios\imported\误建.mp3'))
-$bakDirs = @(Get-ChildItem $newProj -Directory -Filter 'appdata.bak-*' -ErrorAction SilentlyContinue)
-Check '数据库恢复成备份里的内容（不是被改坏的 6 字节）' ($dbSize -eq 8192)
-Check '恢复后误建的文件已消失' $junkGone
-Check "坏数据被挪进 appdata.bak-* 可手工退回（$($bakDirs.Count) 个）" ($bakDirs.Count -ge 1)
-
-# ---------- 测试 4：整个文件夹搬到别处 ----------
-Write-Host '[6] 整个文件夹搬到另一个路径'
+# ---------- 测试 2：整个文件夹搬到别处，相对路径仍然有效 ----------
+# 备份/恢复脚本已按需求移除，这里改用「导入数据」再跑一次，验证脚本仍能自己找到项目根。
+Write-Host '[4] 整个文件夹搬到另一个路径'
 $moved = Join-Path $sandbox ('Moved-' + (Get-Random -Maximum 999))
 Move-Item -LiteralPath $newPc -Destination $moved -Force
 $movedProj = Join-Path $moved 'Echo-Loop'
-& pwsh -NoProfile -File (Join-Path $movedProj '本地适配\备份恢复.ps1') -Mode Backup *> $null
-$zips2 = @(Get-ChildItem (Join-Path $movedProj '数据备份') -Filter '*.zip' -ErrorAction SilentlyContinue)
-Check '搬走之后脚本仍然工作（相对路径推导正确）' ($zips2.Count -ge 2)
-$dataIntact = Test-Path (Join-Path $movedProj 'appdata\echo_loop.db')
-Check '搬走后数据仍在文件夹内（未散到别处）' $dataIntact
-
+& pwsh -NoProfile -File (Join-Path $movedProj '本地适配\导入数据.ps1') -Source $importSrc -RescueDir (Join-Path $sandbox 'rescue2') *> $null
+$movedDb = Test-Path (Join-Path $movedProj 'appdata\echo_loop.db')
+$movedAudio = (Get-ChildItem (Join-Path $movedProj 'appdata\audios') -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
+Check '搬走之后脚本仍然工作（相对路径推导正确）' $movedDb
+Check "搬走后音频仍落在文件夹内（期望 2，实际 $movedAudio）" ($movedAudio -eq 2)
 # ---------- 测试 5：exe 自定位（可选） ----------
 Write-Host '[7] exe 数据目录自定位'
 $exeSrc = Join-Path $proj 'build\windows\x64\runner\Release'
