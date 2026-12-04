@@ -1,22 +1,28 @@
 @echo off
-chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
 
-rem 用法一：把 .txt 文件拖到这个 bat 上
-rem 用法二：直接双击，按提示粘贴 txt 文件或文件夹路径
+rem Usage 1: drag an English .txt file onto this .bat
+rem Usage 2: double-click, then paste a .txt file or folder path and press Enter
 set "TARGET=%~1"
 if "%TARGET%"=="" (
-  echo 把英文 txt 文件拖到这里，或直接粘贴路径后回车：
+  echo Drag an English .txt file here, or paste a path and press Enter:
   set /p TARGET=
 )
 if "%TARGET%"=="" (
-  echo 没有输入，退出。
+  echo Nothing entered, exit.
   pause
   exit /b 1
 )
 
-pwsh -NoProfile -ExecutionPolicy Bypass -File "%~dp0本地适配\文本转素材.ps1" -Path "%TARGET%" -Force
+pwsh -NoProfile -ExecutionPolicy Bypass -File "%~dp0text2media.ps1" -Path "%TARGET%" -Force
+set "RC=%ERRORLEVEL%"
+
 echo.
-echo 生成目录：%~dp0我的补充\素材\生成
+if "%RC%"=="0" (
+  echo Done. Files are in the materials generated folder of this project.
+) else (
+  echo Failed, exit code %RC%. See messages above.
+)
 pause
+exit /b %RC%
