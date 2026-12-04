@@ -13,6 +13,7 @@ import '../providers/asr_engine_provider.dart';
 import '../providers/offline_asr_settings_provider.dart';
 import 'app_logger.dart';
 import 'asr/offline_asr_backend.dart';
+import 'desktop_speech_practice_backend.dart';
 
 /// 统一后端 provider。
 ///
@@ -26,6 +27,12 @@ import 'asr/offline_asr_backend.dart';
 final speechPracticeBackendProvider = Provider<SpeechPracticeBackend>((ref) {
   final s = ref.watch(offlineAsrSettingsProvider);
   final platform = SpeechPracticePlatform.instance;
+
+  // Windows / Linux 没有原生桥，走纯 Dart 录音后端（只录音，不做识别）。
+  if (!platform.isSupported &&
+      (Platform.isWindows || Platform.isLinux)) {
+    return DesktopSpeechPracticeBackend.instance;
+  }
 
   if (s.isOfflineReady) {
     final engine = ref.read(offlineAsrEngineProvider);

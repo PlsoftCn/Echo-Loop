@@ -29,6 +29,7 @@ import '../../services/app_logger.dart';
 import '../../services/recording_service.dart';
 import '../../services/speech_completion_detector.dart';
 import '../../services/speech_practice_matcher.dart';
+import '../../services/desktop_speech_practice_backend.dart';
 import '../../services/speech_practice_platform.dart';
 import '../learning_settings_provider.dart';
 import '../offline_asr_settings_provider.dart';
@@ -540,9 +541,11 @@ class SpeechRecordingController extends Notifier<SpeechRecordingState> {
     }
     if (!_isCurrentRound(generation, promptId)) return;
     final backend = ref.read(speechPracticeBackendProvider);
-    final ratingEnabled = ref
-        .read(learningSettingsProvider)
-        .listenAndRepeatRatingEnabled;
+    // 桌面端（Windows/Linux）只有录音、没有识别，强制走「评级关闭」分支：
+    // 保留录音与回放，不做转录与评分，避免显示 0 分。
+    final ratingEnabled =
+        ref.read(learningSettingsProvider).listenAndRepeatRatingEnabled &&
+        backend is! DesktopSpeechPracticeBackend;
     _cancelAllTimers();
     await _eventSub?.cancel();
     _eventSub = null;

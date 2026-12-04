@@ -50,6 +50,7 @@ dependencies:
   flutter_riverpod: ^3.4.3
   riverpod_annotation: ^4.0.7
   audio_session: ^0.2.2
+  record: ^5.2.1
   audio_service: ^0.18.18
   subtitle: ^0.2.0
   file_picker: ^10.3.3
@@ -170,6 +171,15 @@ dev_dependencies:
 dependency_overrides:
   charset_converter:
     path: third_party/charset_converter
+  # 上游 record_windows 1.0.7 把 cmake_minimum_required 提到了 3.23，
+  # 而本机 VS2019 自带 CMake 3.20，直接编译会在 CMake 配置阶段失败。
+  # 本地副本把要求降到 3.20（插件本身没用到 3.23 的新特性）。
+  record_windows:
+    path: third_party/record_windows
+  # record 5.2.1 允许 platform_interface ^1.2.0，但新版 1.6.0 改了
+  # hasPermission 等签名，record_linux 0.7.2 实现不上，编译失败。
+  # 钉在 1.2.0 让整套 record 5.x 自洽。
+  record_platform_interface: 1.2.0
   # Windows 上该插件直接 new PathProviderWindows()，绕过可重定向的平台接口，
   # 导致 shared_preferences.json 固定落在 %APPDATA%。本地副本改为走
   # PathProviderPlatform.instance，让数据目录重定向对它同样生效。

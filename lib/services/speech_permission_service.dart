@@ -13,7 +13,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/speech_practice_models.dart';
 import 'app_logger.dart';
+import 'desktop_speech_practice_backend.dart';
 import 'speech_practice_platform.dart';
+
+/// 桌面端（Windows / Linux）走纯 Dart 录音后端。
+bool get isDesktopRecording =>
+    !kIsWeb && (Platform.isWindows || Platform.isLinux);
 
 /// 录音权限服务接口。
 abstract class SpeechPermissionService {
@@ -46,12 +51,20 @@ class PermissionHandlerSpeechPermissionService
 
   @override
   bool get isSupported =>
-      !kIsWeb && (Platform.isIOS || Platform.isMacOS || Platform.isAndroid);
+      !kIsWeb &&
+      (Platform.isIOS ||
+          Platform.isMacOS ||
+          Platform.isAndroid ||
+          Platform.isWindows ||
+          Platform.isLinux);
 
   @override
   Future<SpeechPracticePermissionState> getStatus() async {
     if (Platform.isMacOS) {
       return _macStatus();
+    }
+    if (isDesktopRecording) {
+      return DesktopSpeechPracticeBackend.instance.getPermissionStatus();
     }
     final mic = await _safeStatus(ph.Permission.microphone, 'microphone');
     final speech = await _safeStatus(ph.Permission.speech, 'speech');
@@ -68,6 +81,11 @@ class PermissionHandlerSpeechPermissionService
     if (Platform.isMacOS) {
       return _macRequest(onlyMic: onlyMic);
     }
+    if (isDesktopRecording) {
+      return DesktopSpeechPracticeBackend.instance.requestPermissions(
+        onlyMic: onlyMic,
+      );
+    }
     final mic = await _safeRequest(ph.Permission.microphone, 'microphone');
     final speech = onlyMic
         ? SpeechPracticePermissionStatus.granted
@@ -81,6 +99,15 @@ class PermissionHandlerSpeechPermissionService
 
   @override
   Future<void> openAppSettings() async {
+    if (Platform.isWindows) {
+      try {
+        final ok = await launchUrl(Uri.parse('ms-settings:privacy-microphone'));
+        AppLogger.log('SpeechPerm', '● openAppSettings win ok=$ok');
+      } catch (e) {
+        AppLogger.log('SpeechPerm', '⚠ openAppSettings win error: $e');
+      }
+      return;
+    }
     if (Platform.isMacOS) {
       try {
         final ok = await launchUrl(

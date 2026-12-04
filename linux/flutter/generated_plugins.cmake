@@ -11,6 +11,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_timezone
   media_kit_libs_linux
   printing
+  record_linux
   screen_retriever_linux
   url_launcher_linux
   media_kit_video
