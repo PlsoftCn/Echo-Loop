@@ -17,6 +17,7 @@ param(
   [string]$FileName = '',
   [string]$FromText = '',
   [string[]]$Letters = @(),
+  [int]$Sections = 0,
   [switch]$NoConvert
 )
 
@@ -104,8 +105,48 @@ function Get-SectionMarks {
   return $marks.ToArray()
 }
 
-function Resolve-TextFile([string]$docFile) {
-  if ($FromText) { return $FromText }
+# 把卷面标号统一对应成 A B C D E。
+# 卷子印法五花八门：A / Ⅲ / III / 三 / 10．C．；这些都要落到字母上，顺序不能乱。
+# 已经是字母的直接用；罗马数字、中文数字按数值换成对应字母。
+function ConvertTo-LetterMarks {
+  param([string[]]$Marks)
+
+  $romanMap = @{
+    'Ⅰ' = 1; 'Ⅱ' = 2; 'Ⅲ' = 3; 'Ⅳ' = 4; 'Ⅴ' = 5
+    'I' = 1; 'II' = 2; 'III' = 3; 'IV' = 4; 'V' = 5
+  }
+  $cjkMap = @{ '一' = 1; '二' = 2; '三' = 3; '四' = 4; '五' = 5 }
+
+  $letters = New-Object System.Collections.Generic.List[string]
+  $notes = @()
+  $seen = @{}
+
+  foreach ($m in $Marks) {
+    $letter = $null
+    if ($m -match '^[A-Za-z]$') {
+      $letter = $m.ToUpper()
+    } elseif ($romanMap.ContainsKey($m)) {
+      $letter = [string][char](64 + $romanMap[$m])
+    } elseif ($m.Length -eq 1 -and $cjkMap.ContainsKey($m)) {
+      $letter = [string][char](64 + $cjkMap[$m])
+    } elseif ($m -match '^[一二三四五]$') {
+      $letter = [string][char](64 + (@('一', '二', '三', '四', '五').IndexOf($m) + 1))
+    }
+
+    if (-not $letter) { continue }
+    if ($seen.ContainsKey($letter)) { continue }
+    $seen[$letter] = $true
+    $letters.Add($letter)
+    if ($letter -ne $m) { $notes += "$m→$letter" }
+  }
+
+  return [pscustomobject]@{
+    Letters = $letters.ToArray()
+    Note    = ($notes -join ' ')
+  }
+}
+
+function Resolve-TextFile([string]$docFile) {  if ($FromText) { return $FromText }
 
   $dir = Split-Path -Parent $docFile
   $base = [IO.Path]::GetFileNameWithoutExtension($docFile)
@@ -121,7 +162,7 @@ function Resolve-TextFile([string]$docFile) {
 function Build-Row([System.IO.FileInfo]$file) {
   $label = Get-ExamLabel -FileName $file.Name
   if (-not $label) {
-    return [pscustomobject]@{ 文件 = $file.Name; 标签 = '（推断不出）'; 标号 = '—'; 建议素材名 = '请用 -Label 思路手动指定' }
+    return [pscustomobject]@{ 文件 = $file.Name; 标签 = '（推断不出）'; 标号 = '—'; 对应 = '—'; 建议素材名 = '请用 -Label 思路手动指定' }
   }
 
   $marks = @()
@@ -129,6 +170,9 @@ function Build-Row([System.IO.FileInfo]$file) {
   if ($Letters.Count -gt 0) {
     $marks = $Letters
     $source = '手动指定'
+  } elseif ($Sections -gt 0) {
+    $marks = @(0..($Sections - 1) | ForEach-Object { [string][char](65 + $_) })
+    $source = "手动指定 $Sections 节"
   } else {
     $txt = Resolve-TextFile $file.FullName
     if ($txt) {
@@ -140,61 +184,35 @@ function Build-Row([System.IO.FileInfo]$file) {
 
   if ($marks.Count -eq 0) {
     return [pscustomobject]@{
-      文件 = $file.Name; 标签 = $label.Label; 标号 = '（读不出）'
-      建议素材名 = "先转文本再读，或 -Letters 指定（如 -Letters A,B,C,D）"
+      文件 = $file.Name; 标签 = $label.Label; 标号 = '（读不出）'; 对应 = '—'
+      建议素材名 = '对照试卷确认分节，用 -Sections 4 或 -Letters A,B,C,D 指定'
     }
   }
 
-  # 完整性检查：先看标号体系是否混用（真实卷子里 A/B/III/D 这种混排确实存在，不能硬凑）
-  $kinds = @($marks | ForEach-Object {
-      if ($_ -match '^[A-Za-z]$') { '字母' }
-      elseif ($_ -match '^[ⅠⅡⅢⅣⅤⅥ]$|^I{1,3}V?$') { '罗马' }
-      else { '中文' }
-    } | Select-Object -Unique)
+  # 不管卷面印的是 A / Ⅲ / 三，一律按顺序对应成 A B C D E
+  $norm = ConvertTo-LetterMarks $marks
+  $letters = $norm.Letters
+  $mapNote = $norm.Note
 
-  if ($kinds.Count -gt 1) {
+  # 对应结果必须是 A 开头的连续序列，否则说明卷面漏了某节（命名成 听力A/听力C 是错的）
+  $expect = @(0..($letters.Count - 1) | ForEach-Object { [string][char](65 + $_) })
+  if (($letters -join '') -ne ($expect -join '')) {
+    $miss = @($expect | Where-Object { $letters -notcontains $_ })
     return [pscustomobject]@{
       文件 = $file.Name; 标签 = $label.Label
-      标号 = ("标号混用：{0}  ←$source" -f ($marks -join ' '))
-      建议素材名 = '卷子本身标号不统一，请对照试卷确认后 -Letters 指定'
+      标号 = ("分节不完整：{0}（缺 {1}）  ←$source" -f ($letters -join ' '), ($miss -join ' '))
+      对应 = '—'
+      建议素材名 = '对照试卷确认分节，用 -Sections 4 或 -Letters A,B,C,D 指定'
     }
   }
 
-  # 同一体系内按顺序补全：分节一定从第一个开始（字母从 A、罗马从 Ⅰ），起点不对也算缺
-  $missing = @()
-  if ($kinds.Count -eq 1 -and $kinds[0] -eq '字母') {
-    $codes = @($marks | ForEach-Object { [int][char]$_.ToUpper() } | Sort-Object)
-    for ($c = [int][char]'A'; $c -le $codes[-1]; $c++) {
-      if ($codes -notcontains $c) { $missing += [string][char]$c }
-    }
-  } elseif ($kinds.Count -eq 1 -and $kinds[0] -eq '罗马') {
-    $order = @('Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ')
-    $idx = @($marks | ForEach-Object { $order.IndexOf($_) } | Sort-Object)
-    for ($i = 0; $i -le $idx[-1]; $i++) {
-      if ($idx -notcontains $i) { $missing += $order[$i] }
-    }
-  }
-
-  if ($missing.Count -gt 0) {
-    return [pscustomobject]@{
-      文件 = $file.Name; 标签 = $label.Label
-      标号 = ("读不全：{0}（缺 {1}）  ←$source" -f ($marks -join ' '), ($missing -join ' '))
-      建议素材名 = '对照试卷确认分节，再用 -Letters 指定'
-    }
-  }
-  if ($marks.Count -eq 1) {
-    return [pscustomobject]@{
-      文件 = $file.Name; 标签 = $label.Label
-      标号 = ("只读到 1 个分节：{0}  ←$source" -f $marks[0])
-      建议素材名 = '只有一段听力时才能这么命名，否则请 -Letters 指定'
-    }
-  }
-
-  $names = ($marks | ForEach-Object { "$($label.Year)年$($label.Label)听力$_" }) -join ' / '
+  $names = ($letters | ForEach-Object { "$($label.Year)年$($label.Label)听力$_" }) -join ' / '
+  $markCol = if ($mapNote) { "$($marks -join ' ') （{0}）" -f $mapNote } else { ($marks -join ' ') }
   return [pscustomobject]@{
     文件 = $file.Name
     标签 = $label.Label
-    标号 = (($marks -join ' ') + "  ←$source")
+    标号 = ($markCol + "  ←$source")
+    对应 = ($letters -join ' ')
     建议素材名 = $names
   }
 }
