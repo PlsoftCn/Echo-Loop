@@ -643,7 +643,7 @@ class _DictionaryPanelState extends ConsumerState<DictionaryPanel> {
   Widget _buildTitleRow(ThemeData theme, String displayWord, String savedWord) {
     // 收藏态统一读取两类底层收藏：对用户而言单词与意群没有状态差异，
     // 任一表命中即显示已收藏，避免多词在来源句查词时漏显收藏状态。
-    final textPrefs = ref.watch(subtitleTextPrefsProvider);
+    final textPrefs = ref.watch(studyTextPrefsProvider);
     final savedWords = ref.watch(savedWordTextsProvider).value;
     final savedSenseGroups = ref.watch(savedSenseGroupTextsProvider).value;
     final isSaved =

@@ -331,7 +331,7 @@ class _SelectableSentenceTextState
     final baseStyle = widget.style;
     final textStyle = baseStyle == null
         ? null
-        : ref.watch(subtitleTextPrefsProvider).applyTo(baseStyle);
+        : ref.watch(studyTextPrefsProvider).applyTo(baseStyle);
     return PlatformTextSelectionStyle(
       child: AppSelectableText(
         key: _selectableKey,

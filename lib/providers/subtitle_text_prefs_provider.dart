@@ -5,6 +5,7 @@
 /// 未注入时（部分测试环境）回退为异步加载。
 library;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../utils/provider_override_error.dart';
@@ -28,6 +29,16 @@ const subtitleFontSizePercentKey = 'subtitle_font_size_percent';
 const subtitleFontWeightPercentKey = 'subtitle_font_weight_percent';
 
 const _logTag = 'SubtitleTextPrefs';
+
+/// 学习正文实际渲染使用的文字偏好。
+///
+/// 与 [subtitleTextPrefsProvider] 分离，是为了在「字号/字重偏好」被屏蔽时把学习
+/// 正文固定回主题基准字号，同时保留偏好本身的读写链路（云端同步、字幕编辑器预览）
+/// 不受影响：屏蔽期恒为默认 100%，恢复 `kStudyTextScalingEnabled` 后自动透传。
+final studyTextPrefsProvider = Provider<SubtitleTextPrefs>((ref) {
+  if (!kStudyTextScalingEnabled) return const SubtitleTextPrefs();
+  return ref.watch(subtitleTextPrefsProvider);
+});
 
 @riverpod
 class SubtitleTextPrefsNotifier extends _$SubtitleTextPrefsNotifier {

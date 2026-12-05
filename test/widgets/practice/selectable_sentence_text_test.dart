@@ -1299,7 +1299,7 @@ void main() {
     expect(toolbarSurface, findsNothing);
   });
 
-  testWidgets('学习内容字号：正文样式按偏好倍率放大', (tester) async {
+  testWidgets('学习内容字号偏好已屏蔽：存量 150% 也按基准字号渲染', (tester) async {
     await prefs.setInt('subtitle_font_size_percent', 150);
     await tester.pumpWidget(wrap(style: const TextStyle(fontSize: 16)));
     await tester.pumpAndSettle();
@@ -1308,7 +1308,7 @@ void main() {
           .widget<AppSelectableText>(find.byType(AppSelectableText))
           .style
           ?.fontSize,
-      24,
+      16,
     );
   });
 

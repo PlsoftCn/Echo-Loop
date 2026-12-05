@@ -1085,7 +1085,7 @@ class SentenceAnnotationCardState
             style: translationStyle == null
                 ? null
                 : ref
-                      .watch(subtitleTextPrefsProvider)
+                      .watch(studyTextPrefsProvider)
                       .applyTo(translationStyle),
           ),
         );
@@ -1140,7 +1140,7 @@ class SentenceAnnotationCardState
       ContentLoadState.loading => const ShimmerPlaceholder(),
       ContentLoadState.loaded when content != null => _AnalysisContent(
         analysis: content,
-        textPrefs: ref.watch(subtitleTextPrefsProvider),
+        textPrefs: ref.watch(studyTextPrefsProvider),
       ),
       ContentLoadState.loaded => const SizedBox.shrink(),
       ContentLoadState.error => const SizedBox.shrink(),

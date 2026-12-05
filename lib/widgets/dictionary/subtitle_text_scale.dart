@@ -19,7 +19,7 @@ class SubtitleTextScale extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final prefs = ref.watch(subtitleTextPrefsProvider);
+    final prefs = ref.watch(studyTextPrefsProvider);
     return Theme(
       data: theme.copyWith(textTheme: prefs.scaleTextTheme(theme.textTheme)),
       child: child,

@@ -147,21 +147,14 @@ void main() {
     expect(prefs.getBool(LearningSettingsKeys.autoShowDailyShare), isFalse);
   });
 
-  testWidgets('点击字幕文字入口进入字幕文字设置页', (tester) async {
-    await pumpScreen(tester);
-
-    await tester.tap(find.text('Subtitle Text'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(SubtitleTextSettingsScreen), findsOneWidget);
-  });
-
-  testWidgets('字幕文字入口显示当前字号百分比', (tester) async {
+  testWidgets('字幕文字入口已屏蔽（学习内容字号固定 100%）', (tester) async {
     await pumpScreen(
       tester,
       initialValues: {'subtitle_font_size_percent': 120},
     );
 
-    expect(find.text('120%'), findsOneWidget);
+    expect(find.text('Subtitle Text'), findsNothing);
+    expect(find.text('120%'), findsNothing);
+    expect(find.byType(SubtitleTextSettingsScreen), findsNothing);
   });
 }

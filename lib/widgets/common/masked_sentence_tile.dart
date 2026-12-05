@@ -129,7 +129,7 @@ class MaskedSentenceTile extends ConsumerWidget {
     );
     // 字幕正文样式：主题正文 + 用户的学习内容字号/字体偏好（每句只算一次）
     final textStyle = ref
-        .watch(subtitleTextPrefsProvider)
+        .watch(studyTextPrefsProvider)
         .applyTo(
           theme.textTheme.bodyLarge?.copyWith(
                 height: subtitleBodyLineHeight,

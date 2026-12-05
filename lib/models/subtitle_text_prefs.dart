@@ -12,6 +12,13 @@ library;
 
 import 'package:flutter/material.dart';
 
+/// 学习内容字号/字重偏好开关。
+///
+/// 当前 **false**：学习正文不再跟随「字幕文字」偏好同比放大/加粗，一律按主题
+/// 基础字号渲染（100%）。设置 → 显示设置里的「字幕文字」入口同时隐藏，
+/// `SubtitleTextPrefs` 相关渲染代码保留，改回 true 即恢复整条链路。
+const bool kStudyTextScalingEnabled = false;
+
 /// 字号百分比档位（相对主题基础字号）：85%~150%，每档 5%，默认 100%。
 ///
 /// 离散档位比连续滑块更好测、更好同步，也避免出现 107% 这类无意义的值。
