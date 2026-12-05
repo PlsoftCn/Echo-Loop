@@ -15,7 +15,8 @@ param(
   [switch]$ToApp,
   [switch]$SkipSynth,
   [switch]$PreviewTitles,
-  [switch]$Yes
+  [switch]$Yes,
+  [string]$OutDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,6 +25,12 @@ $proj = Split-Path -Parent $here
 $impl = Join-Path $proj '本地适配'
 $genDir = Join-Path $proj '我的补充\素材\生成'
 $txtDir = Join-Path $proj '我的补充\素材\文本'
+
+# 临时改输出位置（试听、对比、隔离测试）。文本目录跟着走，避免覆盖正式中间产物
+if ($OutDir) {
+  $genDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
+  $txtDir = Join-Path $genDir '文本'
+}
 
 Write-Host '=========================================='
 Write-Host '  Echo Loop 一键生成素材'
