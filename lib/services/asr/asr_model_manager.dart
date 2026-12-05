@@ -102,12 +102,12 @@ const defaultLegacyModelFileRegistry = <String, AsrModelManifest>{
   ),
 };
 
+/// 对外可见的识别档位清单。
+///
+/// 只保留两档：Balanced（base，默认）与 Accurate（small）。
+/// tiny（原 Fast 档）已从产品中下线：准确率明显不足，留着只会误导取舍。
+/// 旧缓存若存在 tiny 模型仍可被识别为「已下载」，但不再出现在任何选择列表里。
 final List<AsrModelInfo> availableModels = [
-  const AsrModelInfo(
-    id: 'whisper-tiny-en-int8',
-    displayName: 'Echo Loop AI (Fast)',
-    type: AsrModelType.whisper,
-  ),
   const AsrModelInfo(
     id: 'whisper-base-en-int8',
     displayName: 'Echo Loop AI (Balanced)',

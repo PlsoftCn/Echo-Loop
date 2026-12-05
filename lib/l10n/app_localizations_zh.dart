@@ -1905,6 +1905,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '生成的 SRT 先存到 transcription-drafts 文件夹，不覆盖素材字幕';
 
   @override
+  String get offlineTranscriptionDraftSaved => '已保存为草稿（原有字幕未改动）';
+
+  @override
   String get transcriptionModelTier => '识别模型';
 
   @override

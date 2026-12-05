@@ -39,12 +39,12 @@ void main() {
 
     test('恢复持久化的档位', () async {
       final container = await buildContainer(
-        prefs: {localTranscriptionModelKey: availableModels[2].id},
+        prefs: {localTranscriptionModelKey: availableModels[1].id},
       );
       addTearDown(container.dispose);
 
       final model = container.read(localTranscriptionModelProvider);
-      expect(model.id, availableModels[2].id);
+      expect(model.id, availableModels[1].id);
     });
 
     test('持久化非法 id 时回退到评分侧默认', () async {
@@ -71,7 +71,7 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      // 初值 = 推荐档位（tiny）。
+      // 初值 = 推荐档位（Balanced）。
       expect(
         container.read(localTranscriptionModelProvider).id,
         availableModels[0].id,
@@ -79,13 +79,13 @@ void main() {
 
       await container
           .read(localTranscriptionModelProvider.notifier)
-          .select(availableModels[2]); // small
+          .select(availableModels[1]); // Accurate（small）
 
       expect(
         container.read(localTranscriptionModelProvider).id,
-        availableModels[2].id,
+        availableModels[1].id,
       );
-      expect(sp.getString(localTranscriptionModelKey), availableModels[2].id);
+      expect(sp.getString(localTranscriptionModelKey), availableModels[1].id);
 
       // 评分侧 selectedModel 未被改动。
       expect(

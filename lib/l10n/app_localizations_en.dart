@@ -1994,6 +1994,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Write the generated SRT into the transcription-drafts folder without touching existing subtitles';
 
   @override
+  String get offlineTranscriptionDraftSaved =>
+      'Saved as draft (existing subtitles untouched)';
+
+  @override
   String get transcriptionModelTier => 'Recognition model';
 
   @override

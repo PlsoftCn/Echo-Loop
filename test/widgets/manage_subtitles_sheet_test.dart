@@ -21,6 +21,7 @@ import 'package:echo_loop/providers/learning_session/blind_listen_player_provide
 import 'package:echo_loop/providers/settings_provider.dart';
 import 'package:echo_loop/providers/transcription_task_provider.dart';
 import 'package:echo_loop/providers/local_transcription_task_provider.dart';
+import 'package:echo_loop/services/asr/asr_model_manager.dart';
 import 'package:echo_loop/features/subscription/models/premium_feature.dart';
 import 'package:echo_loop/features/subscription/models/ai_quota_rejection.dart';
 import 'package:echo_loop/features/subscription/services/free_allowance_policy.dart';
@@ -121,6 +122,9 @@ void main() {
       bool podcastTranscriptReminderShown = true,
       SharedPreferences? prefs,
       List<Override> extraOverrides = const [],
+      // 旧版 UI（云端转录 / 本地上传 / 语言行）默认打开，便于继续覆盖这些分支代码；
+      // 产品态（只剩本地转录）由 legacyUi: false 的用例单独验证。
+      bool legacyUi = true,
     }) {
       final libraryState = AudioLibraryState(audioItems: [audioItem]);
       return createTestApp(
@@ -133,6 +137,9 @@ void main() {
                 builder: (_) => ManageSubtitlesSheet(
                   audioItem: audioItem,
                   transcriptContentPicker: transcriptContentPicker,
+                  showCloudTranscriptionForTest: legacyUi ? true : false,
+                  showLocalUploadForTest: legacyUi ? true : false,
+                  showLanguageRowForTest: legacyUi ? true : false,
                 ),
               );
             },
@@ -753,14 +760,44 @@ void main() {
     });
 
     group('本地（离线）转录', () {
-      testWidgets('无字幕音频：隐藏本地转录选项', (tester) async {
+      testWidgets('产品态：只剩本地转录一张卡，按钮为「Save」，无语言/云端/上传', (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final sp = await SharedPreferences.getInstance();
         final item = createTestAudioItem(transcriptPath: null);
-        await tester.pumpWidget(buildSheet(item));
+        await tester.pumpWidget(
+          buildSheet(
+            item,
+            legacyUi: false,
+            extraOverrides: [sharedPreferencesProvider.overrideWithValue(sp)],
+          ),
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.text('Open'));
         await tester.pumpAndSettle();
 
-        expect(find.text('On-Device Transcription'), findsNothing);
+        // 只有本地转录可选
+        expect(find.text('On-Device Transcription'), findsOneWidget);
+        expect(find.text('Cloud Transcription'), findsNothing);
+        expect(find.text('Local Upload'), findsNothing);
+        // 语言行与两个开关都不出现
+        expect(find.text('Select Language'), findsNothing);
+        expect(find.text('Auto-merge short sentences'), findsNothing);
+        expect(find.text('Draft only'), findsNothing);
+        // 识别模型档位常驻显示
+        expect(find.text('Recognition model'), findsOneWidget);
+        // 底部按钮是「保存」
+        expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
+      });
+
+      test('识别模型档位只剩 Balanced（base）与 Accurate（small）', () {
+        expect(availableModels.map((m) => m.id).toList(), [
+          'whisper-base-en-int8',
+          'whisper-small-en-int8',
+        ]);
+        expect(
+          availableModels.map((m) => m.displayName).toList(),
+          ['Echo Loop AI (Balanced)', 'Echo Loop AI (Accurate)'],
+        );
       });
 
       // 本地转录入口暂时隐藏，保留展开态测试便于后续恢复。
@@ -870,9 +907,9 @@ void main() {
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
 
-        // 取消后状态回 Idle，进度视图消失；本地转录入口保持隐藏。
+        // 取消后状态回 Idle，进度视图消失；本地转录入口仍在，可再次保存。
         expect(find.textContaining('Keep the app open'), findsNothing);
-        expect(find.text('On-Device Transcription'), findsNothing);
+        expect(find.text('On-Device Transcription'), findsOneWidget);
       });
     });
 

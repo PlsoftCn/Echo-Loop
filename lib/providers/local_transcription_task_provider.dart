@@ -74,10 +74,16 @@ class LocalTranscriptionTranscribing extends LocalTranscriptionState {
 
 /// 转录完成。
 class LocalTranscriptionCompleted extends LocalTranscriptionState {
-  /// 草稿模式下生成的字幕文件路径（未写库时非空，便于用户先自查再导入）。
+  /// 生成的 SRT 备份文件路径（写入草稿目录，便于事后回看/修正）。
   final String? draftPath;
 
-  const LocalTranscriptionCompleted({this.draftPath});
+  /// 是否已写入素材字幕。false 表示素材原本已有字幕，本次只写了草稿。
+  final bool savedToLibrary;
+
+  const LocalTranscriptionCompleted({
+    this.draftPath,
+    this.savedToLibrary = true,
+  });
 }
 
 /// 转录失败。[code] 为简短错误码（decode / engine / unknown）。
@@ -119,12 +125,13 @@ class LocalTranscriptionTaskManager extends _$LocalTranscriptionTaskManager {
   ///
   /// [audioItem] 要转录的音频项（须已就绪，audioPath 非空）。
   /// [model] 使用的 Whisper 档位（须已下载，由门控保证）。
-  /// [autoMergeShortSentences] 是否把 VAD 切出的相邻短段合并到目标时长
-  /// （对齐 AI 转录的「自动合并短句」；关闭时保留 VAD 原始切分）。
+  /// [autoMergeShortSentences] 是否把 VAD 切出的相邻短段合并到目标时长。
+  /// 默认关闭：逐句精听要求切句尽量落在句子边界，合并会把相邻两句粘成一段。
+  /// [draftOnly] 只落盘草稿、不写素材字幕。素材已有字幕时由调用方置真，避免覆盖。
   Future<void> startLocalTranscription(
     AudioItem audioItem, {
     required AsrModelInfo model,
-    bool autoMergeShortSentences = true,
+    bool autoMergeShortSentences = false,
     bool draftOnly = false,
   }) async {
     final audioId = audioItem.id;
@@ -227,29 +234,28 @@ class LocalTranscriptionTaskManager extends _$LocalTranscriptionTaskManager {
       final wordsJson = words.isEmpty ? null : encodeWordTimestamps(words);
       final stats = await getTranscriptStatsFromSrt(srt);
 
-      // ── 6a. 草稿模式：只落盘 SRT，不覆盖素材字幕（切句质量人工先看）──
+      // ── 6. 草稿副本：无论是否入库，都先落一份到 transcription-drafts ──
+      // 素材已有字幕时只写草稿（不覆盖原字幕）；没有字幕时写库并同时留底，
+      // 便于事后回看识别效果或手工修正后再导入。
+      final draftFile = await _writeDraftCopy(
+        dataDir: dataDir,
+        audioId: audioId,
+        audioName: audioItem.name,
+        srt: srt,
+      );
+
+      // ── 6a. 只存草稿：直接结束，不动素材字幕 ──
       if (draftOnly) {
-        final draftsDir = Directory(
-          p.join(dataDir.path, 'transcription-drafts'),
-        );
-        await draftsDir.create(recursive: true);
-        final now = DateTime.now();
-        final stamp =
-            '${now.year}${_two(now.month)}${_two(now.day)}-'
-            '${_two(now.hour)}${_two(now.minute)}${_two(now.second)}';
-        final safeTitle = audioItem.name
-            .replaceAll(RegExp(r'[\\/:*?"<>|\s]+'), '_')
-            .trim();
-        final baseName = safeTitle.isEmpty ? audioId : safeTitle;
-        final draftFile = File(p.join(draftsDir.path, '$baseName-$stamp.srt'));
-        await draftFile.writeAsString(srt);
         AppLogger.log(
           'LocalTranscription',
-          '草稿已保存 id=$audioId → ${draftFile.path}（${sentences.length} 句）',
+          '草稿已保存 id=$audioId → ${draftFile?.path}（${sentences.length} 句）',
         );
         _update(
           audioId,
-          LocalTranscriptionCompleted(draftPath: draftFile.path),
+          LocalTranscriptionCompleted(
+            draftPath: draftFile?.path,
+            savedToLibrary: false,
+          ),
         );
         Future.delayed(const Duration(seconds: 10), () {
           if (state[audioId] is LocalTranscriptionCompleted) {
@@ -279,7 +285,11 @@ class LocalTranscriptionTaskManager extends _$LocalTranscriptionTaskManager {
             ),
           );
 
-      _update(audioId, const LocalTranscriptionCompleted());
+      AppLogger.log(
+        'LocalTranscription',
+        '已写入素材字幕 id=$audioId（${sentences.length} 句），草稿副本 ${draftFile?.path}',
+      );
+      _update(audioId, LocalTranscriptionCompleted(draftPath: draftFile?.path));
 
       // 10 秒后自动清理 completed 状态，避免内存累积。
       Future.delayed(const Duration(seconds: 10), () {
@@ -349,6 +359,36 @@ class LocalTranscriptionTaskManager extends _$LocalTranscriptionTaskManager {
       numThreads: AsrModelConfig.recommendedThreads(),
       vadModelPath: vadPath,
     );
+  }
+
+  /// 把 SRT 写一份到 `<数据目录>/transcription-drafts`，返回文件（失败返回 null）。
+  ///
+  /// 文件名：`<素材名去非法字符>-<yyyyMMdd-HHmmss>.srt`。草稿只是留底，
+  /// 写盘失败不影响入库结果，故异常吞掉并记日志。
+  Future<File?> _writeDraftCopy({
+    required Directory dataDir,
+    required String audioId,
+    required String audioName,
+    required String srt,
+  }) async {
+    try {
+      final draftsDir = Directory(p.join(dataDir.path, 'transcription-drafts'));
+      await draftsDir.create(recursive: true);
+      final now = DateTime.now();
+      final stamp =
+          '${now.year}${_two(now.month)}${_two(now.day)}-'
+          '${_two(now.hour)}${_two(now.minute)}${_two(now.second)}';
+      final safeTitle = audioName
+          .replaceAll(RegExp(r'[\\/:*?"<>|\s]+'), '_')
+          .trim();
+      final baseName = safeTitle.isEmpty ? audioId : safeTitle;
+      final draftFile = File(p.join(draftsDir.path, '$baseName-$stamp.srt'));
+      await draftFile.writeAsString(srt);
+      return draftFile;
+    } catch (e) {
+      AppLogger.log('LocalTranscription', '草稿写入失败 id=$audioId | $e');
+      return null;
+    }
   }
 
   /// 测试入口：直接注入取消标记。

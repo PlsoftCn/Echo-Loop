@@ -3566,6 +3566,12 @@ abstract class AppLocalizations {
   /// **'Write the generated SRT into the transcription-drafts folder without touching existing subtitles'**
   String get offlineTranscriptionDraftOnlyHint;
 
+  /// No description provided for @offlineTranscriptionDraftSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved as draft (existing subtitles untouched)'**
+  String get offlineTranscriptionDraftSaved;
+
   /// No description provided for @transcriptionModelTier.
   ///
   /// In en, this message translates to:

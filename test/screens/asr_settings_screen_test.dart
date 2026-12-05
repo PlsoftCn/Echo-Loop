@@ -115,7 +115,7 @@ void main() {
 
   testWidgets('取消下载仅显示在未选中的下载模型上', (tester) async {
     const selectedId = 'whisper-base-en-int8';
-    const otherId = 'whisper-tiny-en-int8';
+    const otherId = 'whisper-small-en-int8';
     final notifier = _StaticOfflineAsrSettingsNotifier(
       OfflineAsrSettingsState(
         enabled: true,
@@ -162,7 +162,8 @@ void main() {
     final expectedEchoLoopLabels = Platform.isIOS || Platform.isMacOS ? 2 : 1;
     expect(find.text('Echo Loop AI'), findsNWidgets(expectedEchoLoopLabels));
     expect(find.byType(Card), findsNWidgets(2));
-    expect(find.textContaining('~100 MB'), findsOneWidget);
+    // 只有两档：Balanced(150MB) 与 Accurate(360MB)，Fast 档已下线。
+    expect(find.textContaining('~100 MB'), findsNothing);
     expect(find.textContaining('~150 MB'), findsOneWidget);
     expect(find.textContaining('~360 MB'), findsOneWidget);
   });

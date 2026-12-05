@@ -374,21 +374,18 @@ class _AsrSettingsScreenState extends ConsumerState<AsrSettingsScreen> {
   // ========== 工具方法 ==========
 
   static String _modelLabel(String modelId) {
-    if (modelId.contains('tiny')) return 'Fast';
     if (modelId.contains('base')) return 'Balanced';
     if (modelId.contains('small')) return 'Accurate';
     return '';
   }
 
   static String _modelDescription(AppLocalizations l10n, String modelId) {
-    if (modelId.contains('tiny')) return l10n.asrModelFastDescription;
     if (modelId.contains('base')) return l10n.asrModelBalancedDescription;
     if (modelId.contains('small')) return l10n.asrModelAccurateDescription;
     return l10n.asrBackendOfflineDescription;
   }
 
   static String _approxModelSizeText(AppLocalizations l10n, String modelId) {
-    if (modelId.contains('tiny')) return l10n.speechModelApproxSize('100 MB');
     if (modelId.contains('base')) return l10n.speechModelApproxSize('150 MB');
     if (modelId.contains('small')) return l10n.speechModelApproxSize('360 MB');
     return '';

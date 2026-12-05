@@ -396,7 +396,8 @@ class TestLocalTranscriptionTaskManager extends LocalTranscriptionTaskManager {
   Future<void> startLocalTranscription(
     AudioItem audioItem, {
     required AsrModelInfo model,
-    bool autoMergeShortSentences = true,
+    bool autoMergeShortSentences = false,
+    bool draftOnly = false,
   }) async {}
 
   @override

@@ -10,6 +10,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:path/path.dart' as p;
 
 import 'package:echo_loop/database/app_database.dart' as db;
 import 'package:echo_loop/database/providers.dart';
@@ -149,6 +150,15 @@ AudioItem _testAudioItem({
     totalDuration: 60,
   );
 }
+
+/// 单个短句的假引擎，便于验证保存/草稿落盘行为。
+_FakeEngine _oneLineEngine() => _FakeEngine([
+  const AsrSegment(
+    text: 'Hello world',
+    start: Duration(milliseconds: 200),
+    end: Duration(milliseconds: 1200),
+  ),
+]);
 
 Future<void> _seedRow(db.AppDatabase database, AudioItem item) async {
   await database
@@ -497,6 +507,82 @@ void main() {
           .audioItems
           .singleWhere((i) => i.id == item.id);
       expect(updated.sentenceCount, 1);
+    });
+
+    test('无字幕保存：写库并同时留一份草稿', () async {
+      final item = _testAudioItem();
+      await _seedRow(database, item);
+      final container = buildContainer(
+        engine: _oneLineEngine(),
+        transcode: _FakeTranscode(),
+        items: [item],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(
+        localTranscriptionTaskManagerProvider.notifier,
+      );
+
+      await notifier.startLocalTranscription(item, model: model);
+
+      final state = notifier.getTaskState(item.id);
+      expect(state, isA<LocalTranscriptionCompleted>());
+      final completed = state as LocalTranscriptionCompleted;
+      expect(completed.savedToLibrary, isTrue);
+
+      // 素材字幕已写入
+      expect(await database.audioItemDao.getTranscriptSrt(item.id), isNotNull);
+
+      // 草稿目录留了一份同名 SRT
+      final drafts = Directory('${dataDir.path}/transcription-drafts');
+      final files = drafts.existsSync()
+          ? drafts.listSync().whereType<File>().toList()
+          : <File>[];
+      expect(files, hasLength(1));
+      expect(
+        p.normalize(completed.draftPath!),
+        p.normalize(files.single.path),
+      );
+    });
+
+    test('已有字幕保存：只写草稿，不覆盖素材字幕', () async {
+      final item = _testAudioItem();
+      await _seedRow(database, item);
+      await database.audioItemDao.saveTranscriptContent(
+        item.id,
+        srt: '1\n00:00:00,000 --> 00:00:01,000\nORIGINAL LINE\n',
+        wordTimestampsJson: null,
+      );
+      final container = buildContainer(
+        engine: _oneLineEngine(),
+        transcode: _FakeTranscode(),
+        items: [item],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(
+        localTranscriptionTaskManagerProvider.notifier,
+      );
+
+      await notifier.startLocalTranscription(
+        item,
+        model: model,
+        draftOnly: true,
+      );
+
+      final state = notifier.getTaskState(item.id);
+      expect(state, isA<LocalTranscriptionCompleted>());
+      final completed = state as LocalTranscriptionCompleted;
+      expect(completed.savedToLibrary, isFalse);
+
+      // 原字幕保持不变
+      final srt = await database.audioItemDao.getTranscriptSrt(item.id);
+      expect(srt, contains('ORIGINAL LINE'));
+
+      final drafts = Directory('${dataDir.path}/transcription-drafts');
+      final files = drafts.existsSync()
+          ? drafts.listSync().whereType<File>().toList()
+          : <File>[];
+      expect(files, hasLength(1));
+      expect(await files.single.readAsString(), contains('Hello world'));
     });
   });
 

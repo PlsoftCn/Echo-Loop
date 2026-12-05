@@ -26,6 +26,7 @@ import '../features/usage/usage_providers.dart';
 import '../models/audio_item.dart';
 import '../database/providers.dart';
 import '../providers/audio_library_provider.dart';
+import '../providers/asr_model_installation_provider.dart';
 import '../providers/favorite_sentence_lifecycle_provider.dart';
 import '../providers/audio_sentences_provider.dart';
 import '../providers/learning_progress_provider.dart';
@@ -91,10 +92,22 @@ class ManageSubtitlesSheet extends ConsumerStatefulWidget {
   /// 生产环境使用系统文件选择器；测试可注入失败或固定内容，避免依赖平台 channel。
   final Future<TranscriptDecodeResult?> Function()? transcriptContentPicker;
 
+  /// 仅测试用：强制显示云端转录入口（产品默认隐藏）。
+  final bool? showCloudTranscriptionForTest;
+
+  /// 仅测试用：强制显示本地上传入口（产品默认隐藏）。
+  final bool? showLocalUploadForTest;
+
+  /// 仅测试用：强制显示语言选择行（产品默认隐藏）。
+  final bool? showLanguageRowForTest;
+
   const ManageSubtitlesSheet({
     super.key,
     required this.audioItem,
     this.transcriptContentPicker,
+    this.showCloudTranscriptionForTest,
+    this.showLocalUploadForTest,
+    this.showLanguageRowForTest,
   });
 
   @override
@@ -103,8 +116,8 @@ class ManageSubtitlesSheet extends ConsumerStatefulWidget {
 }
 
 class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
-  /// 默认选中首位「AI 转录」（与选项排序一致，避免高亮落在末尾）。
-  _SubtitleAction _selectedAction = _SubtitleAction.aiTranscription;
+  /// 默认选中「本地转录」：面板只保留这一条主路径。
+  _SubtitleAction _selectedAction = _SubtitleAction.offlineTranscription;
   String _selectedLanguage = 'en';
 
   /// 播客字幕下载进行中（防重复点击，并在按钮上显示加载态）。
@@ -128,23 +141,43 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
   final OverlayPortalController _modelMenuController =
       OverlayPortalController();
 
-  /// 是否展示本地离线转录入口。
-  ///
-  /// 已开启：本地转录无需登录、不占云端额度；配合下方「只存草稿」开关，
-  /// 可先落盘 SRT 人工看切句质量，再决定是否写回素材。
+  /// 是否展示本地离线转录入口（当前唯一主路径，恒开）。
   bool get _showOfflineTranscriptionEntry => true;
 
-  /// 本地转录是否只输出草稿（默认开）：草稿写到 `<数据目录>/transcription-drafts`，
-  /// 不覆盖素材字幕；确认质量后再用「本地上传字幕」导入。
-  bool _offlineDraftOnly = true;
+  /// 是否展示云端转录入口。
+  ///
+  /// 关闭：面板只留本地转录，云端登录/额度那套入口不再出现。
+  /// 代码保留，日后需要云端可调回 true。
+  bool get _showCloudTranscriptionEntry =>
+      widget.showCloudTranscriptionForTest ?? false;
+
+  /// 是否展示「本地上传字幕」入口。
+  ///
+  /// 关闭：手动导入 SRT 的路子收起，避免与「保存」两个入口互相干扰。
+  bool get _showLocalUploadEntry => widget.showLocalUploadForTest ?? false;
+
+  /// 是否展示语言选择行。
+  ///
+  /// 关闭：离线模型是英文专用，留着只有 English 一项的胶囊只会误导。
+  bool get _showLanguageRow => widget.showLanguageRowForTest ?? false;
 
   @override
   void initState() {
     super.initState();
+    // 云端入口可见时沿用旧默认（AI 转录在前）；产品态只剩本地转录。
+    _selectedAction = _showCloudTranscriptionEntry
+        ? _SubtitleAction.aiTranscription
+        : _SubtitleAction.offlineTranscription;
     // 取上次记住的「自动合并短句」选择作为默认值
     _autoMergeShortSentences = ref
         .read(appSettingsProvider)
         .aiTranscriptionAutoMergeEnabled;
+    // 打开弹窗即刷新本地模型安装状态，避免档位菜单把已装模型标成「需下载」。
+    unawaited(
+      ref
+          .read(asrModelInstallationGateProvider)
+          .ensureInstallationStatesLoaded(),
+    );
     // 打开弹窗时异步清除之前的失败/空结果状态
     final taskState = ref.read(
       transcriptionTaskManagerProvider,
@@ -787,7 +820,11 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
         assetName: 'assets/icon/check-circle-3.svg',
         size: 28,
       );
-      text = l10n.transcriptionComplete;
+      // 素材原本已有字幕时只写了草稿，文案要说明「没有覆盖」。
+      final completed = st as LocalTranscriptionCompleted;
+      text = completed.savedToLibrary
+          ? l10n.transcriptionComplete
+          : l10n.offlineTranscriptionDraftSaved;
       iconColor = Colors.green;
     } else if (st is LocalTranscriptionDecoding) {
       icon = const Icon(Icons.graphic_eq, size: 28);
@@ -972,28 +1009,30 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
             ),
             const SizedBox(height: AppSpacing.s),
           ],
-          // 排序：AI 转录（推荐默认）→ 本地转录（离线替代）→ 本地上传（进阶手动）。
-          _buildOptionTile(
-            theme: theme,
-            icon: const Icon(Icons.auto_awesome_outlined),
-            title: l10n.aiTranscription,
-            subtitle: l10n.aiTranscriptionSubtitle,
-            selected: _selectedAction == _SubtitleAction.aiTranscription,
-            onTap: () => setState(
-              () => _selectedAction = _SubtitleAction.aiTranscription,
+          // 云端转录（AI 转录）入口：已屏蔽，代码保留以便日后恢复。
+          if (_showCloudTranscriptionEntry) ...[
+            _buildOptionTile(
+              theme: theme,
+              icon: const Icon(Icons.auto_awesome_outlined),
+              title: l10n.aiTranscription,
+              subtitle: l10n.aiTranscriptionSubtitle,
+              selected: _selectedAction == _SubtitleAction.aiTranscription,
+              onTap: () => setState(
+                () => _selectedAction = _SubtitleAction.aiTranscription,
+              ),
             ),
-          ),
-          // AI 转录语言选择（动画展开/收起）
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _selectedAction == _SubtitleAction.aiTranscription
-                ? _buildLanguageSelector(l10n, theme, audioItem)
-                : const SizedBox(width: double.infinity, height: 0),
-          ),
-          const SizedBox(height: AppSpacing.s),
-          // 本地（离线）转录入口暂时隐藏：当前识别效果不稳定，保留代码便于后续恢复。
+            // AI 转录语言选择（动画展开/收起）
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeInOut,
+              alignment: Alignment.topCenter,
+              child: _selectedAction == _SubtitleAction.aiTranscription
+                  ? _buildLanguageSelector(l10n, theme, audioItem)
+                  : const SizedBox(width: double.infinity, height: 0),
+            ),
+            const SizedBox(height: AppSpacing.s),
+          ],
+          // 本地（离线）转录：面板唯一主路径。
           if (_showOfflineTranscriptionEntry) ...[
             _buildOptionTile(
               theme: theme,
@@ -1005,7 +1044,7 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
                 () => _selectedAction = _SubtitleAction.offlineTranscription,
               ),
             ),
-            // 本地转录选项（语言 + 模型档位，动画展开/收起）
+            // 本地转录选项（识别模型档位，动画展开/收起）
             AnimatedSize(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeInOut,
@@ -1016,15 +1055,16 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
             ),
             const SizedBox(height: AppSpacing.s),
           ],
-          // 本地上传（手动导入已有字幕文件）
-          _buildOptionTile(
-            theme: theme,
-            icon: const Icon(Icons.folder_open_outlined),
-            title: l10n.localUpload,
-            selected: _selectedAction == _SubtitleAction.localUpload,
-            onTap: () =>
-                setState(() => _selectedAction = _SubtitleAction.localUpload),
-          ),
+          // 本地上传（手动导入已有字幕文件）：已屏蔽。
+          if (_showLocalUploadEntry)
+            _buildOptionTile(
+              theme: theme,
+              icon: const Icon(Icons.folder_open_outlined),
+              title: l10n.localUpload,
+              selected: _selectedAction == _SubtitleAction.localUpload,
+              onTap: () =>
+                  setState(() => _selectedAction = _SubtitleAction.localUpload),
+            ),
         ],
       ),
     );
@@ -1041,82 +1081,79 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 语言行：当前仅英文可选（选择器可见，不隐含只支持英文）。
-          Row(
-            children: [
-              Icon(
-                Icons.translate_rounded,
-                size: 18,
-                color: colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: AppSpacing.s),
-              Expanded(
-                child: Text(
-                  l10n.selectLanguage,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurface,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  overflow: TextOverflow.ellipsis,
+          // 语言行：已屏蔽。离线模型是英文专用，只剩 English 一项的胶囊只会误导。
+          if (_showLanguageRow)
+            Row(
+              children: [
+                Icon(
+                  Icons.translate_rounded,
+                  size: 18,
+                  color: colorScheme.onSurfaceVariant,
                 ),
-              ),
-              const SizedBox(width: AppSpacing.s),
-              // 语言胶囊：当前仅英文一个选项，但仍做成可点菜单，避免与下方
-              // 可点的「识别模型」胶囊外观一致却点不动造成困惑。
-              PopupMenuButton<String>(
-                initialValue: 'en',
-                tooltip: '',
-                position: PopupMenuPosition.under,
-                offset: const Offset(0, 4),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                const SizedBox(width: AppSpacing.s),
+                Expanded(
+                  child: Text(
+                    l10n.selectLanguage,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                padding: EdgeInsets.zero,
-                itemBuilder: (context) => [
-                  _buildOfflineLanguageMenuItem(
-                    'en',
-                    l10n.languageEnglish,
-                    theme,
+                const SizedBox(width: AppSpacing.s),
+                // 语言胶囊：当前仅英文一个选项，但仍做成可点菜单，避免与下方
+                // 可点的「识别模型」胶囊外观一致却点不动造成困惑。
+                PopupMenuButton<String>(
+                  initialValue: 'en',
+                  tooltip: '',
+                  position: PopupMenuPosition.under,
+                  offset: const Offset(0, 4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                ],
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer.withValues(alpha: 0.45),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        l10n.languageEnglish,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurface,
-                          fontWeight: FontWeight.w600,
+                  padding: EdgeInsets.zero,
+                  itemBuilder: (context) => [
+                    PopupMenuItem<String>(
+                      value: 'en',
+                      child: Text(l10n.languageEnglish),
+                    ),
+                  ],
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer.withValues(
+                        alpha: 0.45,
+                      ),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          l10n.languageEnglish,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.unfold_more_rounded,
-                        size: 18,
-                        color: colorScheme.primary,
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.unfold_more_rounded,
+                          size: 18,
+                          color: colorScheme.primary,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.s),
-          // 「自动合并短句」开关（与 AI 转录共用）：开启时客户端把 VAD 相邻短段
-          // 合并到目标时长，关闭时保留 VAD 原始切分。
-          _buildAutoMergeToggle(l10n, theme),
-          const SizedBox(height: AppSpacing.s),
-          // 「只存草稿」：默认开启，生成的 SRT 先落盘不覆盖素材字幕。
-          _buildDraftOnlyToggle(l10n, theme),
+              ],
+            ),
+          // 「自动合并短句」与「只存草稿」两个开关已移除：
+          // 切句固定按句子级（不合并）；是否入库由「素材是否已有字幕」决定。
           const SizedBox(height: AppSpacing.s),
           // 识别模型档位选择。
           Row(
@@ -1185,37 +1222,6 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
                 ),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 本地转录语言下拉菜单项（当前仅英文，恒为选中态）。
-  PopupMenuItem<String> _buildOfflineLanguageMenuItem(
-    String value,
-    String label,
-    ThemeData theme,
-  ) {
-    return PopupMenuItem<String>(
-      value: value,
-      // 仅英文可选，选择不改变任何状态；菜单仅用于消除「看似可点却点不动」的困惑。
-      child: Row(
-        children: [
-          SizedBox(
-            width: 24,
-            child: Icon(
-              Icons.check_rounded,
-              size: 18,
-              color: theme.colorScheme.primary,
-            ),
-          ),
-          Text(
-            label,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurface,
-              fontWeight: FontWeight.w600,
-            ),
           ),
         ],
       ),
@@ -1455,47 +1461,6 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
     );
   }
 
-  /// 「只存草稿」开关：开启时本地转录只把 SRT 写入草稿目录，不覆盖素材字幕。
-  Widget _buildDraftOnlyToggle(AppLocalizations l10n, ThemeData theme) {
-    final colorScheme = theme.colorScheme;
-    return Row(
-      children: [
-        Icon(
-          Icons.save_alt_rounded,
-          size: 18,
-          color: colorScheme.onSurfaceVariant,
-        ),
-        const SizedBox(width: AppSpacing.s),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.offlineTranscriptionDraftOnly,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurface,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                l10n.offlineTranscriptionDraftOnlyHint,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: AppSpacing.s),
-        Switch.adaptive(
-          value: _offlineDraftOnly,
-          onChanged: (value) => setState(() => _offlineDraftOnly = value),
-        ),
-      ],
-    );
-  }
-
   /// 构建语言下拉菜单项（选中项前置勾选标记）
   PopupMenuItem<String> _buildLanguageMenuItem(
     String value,
@@ -1672,6 +1637,8 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
         : _selectedAction == _SubtitleAction.aiTranscription &&
               _isAiDisabled(audioItem)
         ? l10n.alreadyTranscribedWithOption
+        : _selectedAction == _SubtitleAction.offlineTranscription
+        ? l10n.save
         : l10n.startTranscription;
 
     final downloading = _isDownloadingSubtitle;
@@ -1712,8 +1679,6 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
     BuildContext context,
     AudioItem audioItem,
   ) async {
-    final l10n = AppLocalizations.of(context)!;
-
     // 内容异常确认（与 AI 转录一致，用确认而非硬拦截）。
     if (audioItem.contentStatus case final status?
         when status != AudioContentStatus.ok) {
@@ -1725,27 +1690,8 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
       if (!proceed || !context.mounted) return;
     }
 
-    // 已有字幕时弹出覆盖确认（草稿模式不写库，无需确认）。
-    if (audioItem.hasTranscript && !_offlineDraftOnly) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(l10n.overwriteExistingSubtitle),
-          content: Text(l10n.overwriteExistingSubtitleMessage),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(l10n.overwrite),
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true || !context.mounted) return;
-    }
+    // 保存规则：素材已有字幕 → 只写草稿（绝不覆盖）；没有字幕 → 写入素材字幕。
+    // 两条路都会在 transcription-drafts 留一份 SRT 备份。
 
     // 门控：确保所选档位模型已下载（无视评分后端，不改评分设置）。
     final model = ref.read(localTranscriptionModelProvider);
@@ -1757,13 +1703,13 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
     if (!ready || !context.mounted) return;
 
     // 启动后台本地转录任务。
+    // 切句固定句子级（autoMergeShortSentences 默认 false，不合并短句）。
     ref
         .read(localTranscriptionTaskManagerProvider.notifier)
         .startLocalTranscription(
           audioItem,
           model: model,
-          autoMergeShortSentences: _autoMergeShortSentences,
-          draftOnly: _offlineDraftOnly,
+          draftOnly: audioItem.hasTranscript,
         );
   }
 
