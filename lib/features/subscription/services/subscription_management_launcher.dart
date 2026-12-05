@@ -18,8 +18,10 @@ import '../../../services/app_logger.dart';
 import '../models/entitlement_source.dart';
 
 /// URL 打开函数，供测试注入。
-typedef SubscriptionUrlLauncher =
-    Future<bool> Function(Uri uri, LaunchMode mode);
+typedef SubscriptionUrlLauncher = Future<bool> Function(
+  Uri uri,
+  LaunchMode mode,
+);
 
 /// 当前可用的订阅管理入口。
 class SubscriptionManagementLauncher {

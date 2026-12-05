@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
@@ -8,6 +10,7 @@ import 'package:posthog_flutter/posthog_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'l10n/app_localizations.dart';
 import 'utils/time_format.dart';
 import 'utils/echo_loop_scroll_behavior.dart';
@@ -57,6 +60,7 @@ import 'features/user_region/user_region_providers.dart';
 import 'features/subscription/providers/subscription_controller.dart';
 import 'features/subscription/providers/subscription_plans_provider.dart';
 import 'features/subscription/services/paddle_deep_link_handler.dart';
+import 'features/subscription/subscription_flags.dart';
 import 'features/user_region/user_region_bootstrapper.dart';
 import 'features/user_preferences/providers/user_preferences_sync_providers.dart';
 
@@ -433,6 +437,8 @@ class _EchoLoopAppState extends ConsumerState<EchoLoopApp>
       );
     }
     if (!mounted) return;
+    // 订阅功能关闭时不初始化会员控制器与套餐列表，避免无谓请求与状态。
+    if (!kSubscriptionEnabled) return;
     ref.read(subscriptionControllerProvider);
     ref.read(subscriptionPlansProvider);
   }
@@ -480,7 +486,8 @@ class _EchoLoopAppState extends ConsumerState<EchoLoopApp>
         // （不再有 RC SDK 客户端缓存兜着），且退款/退订分歧主要靠 E6/E7 在后端
         // 交互时被动收敛，故仅在状态陈旧 / 越过到期点 / 超过 24h 新鲜窗（兜住
         // 长期无后端流量的用户）时才回源，频繁切前台不盲查。
-        if (ref.read(thirdPartyStartupProvider).hasValue) {
+        if (kSubscriptionEnabled &&
+            ref.read(thirdPartyStartupProvider).hasValue) {
           unawaited(
             ref.read(subscriptionControllerProvider.notifier).refreshIfStale(),
           );

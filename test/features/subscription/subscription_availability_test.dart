@@ -156,27 +156,16 @@ void main() {
     });
   });
 
-  testWidgets('平台未启用订阅：openPaywall 不导航，弹平台不支持提示', (tester) async {
-    await tester.pumpWidget(_harness(available: false));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('go'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Paywall Route'), findsNothing);
-    expect(
-      find.text('Subscriptions are not yet available on this platform'),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('平台已启用订阅：openPaywall 正常跳转 Paywall', (tester) async {
+  // 订阅功能整体关闭（kSubscriptionEnabled=false）：openPaywall 静默返回，
+  // 既不导航也不弹「平台未启用」提示，任何入口都不再出现订阅相关内容。
+  testWidgets('订阅已关闭：openPaywall 不导航、不弹任何提示', (tester) async {
     await tester.pumpWidget(_harness(available: true));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('go'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Paywall Route'), findsOneWidget);
+    expect(find.text('Paywall Route'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
   });
 }

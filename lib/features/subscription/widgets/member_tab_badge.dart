@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../theme/app_theme.dart';
 import '../providers/subscription_controller.dart';
+import '../subscription_flags.dart';
 
 class MemberTabBadge extends ConsumerWidget {
   const MemberTabBadge({super.key, required this.child});
@@ -18,6 +19,8 @@ class MemberTabBadge extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 订阅功能关闭时不渲染任何会员标识。
+    if (!kSubscriptionEnabled) return child;
     final isMember = ref.watch(
       subscriptionControllerProvider.select((state) => state.isActive),
     );

@@ -36,7 +36,8 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('已确认会员时显示 VIP 角标', (tester) async {
+  // 订阅功能关闭（kSubscriptionEnabled=false）后，即使是会员也不渲染任何角标。
+  testWidgets('订阅已关闭：会员也不再显示 VIP 角标', (tester) async {
     await pumpBadge(
       tester,
       const EntitlementState(
@@ -45,7 +46,7 @@ void main() {
       ),
     );
 
-    expect(find.text('VIP'), findsOneWidget);
+    expect(find.text('VIP'), findsNothing);
     expect(find.byIcon(Icons.person_outline), findsOneWidget);
   });
 

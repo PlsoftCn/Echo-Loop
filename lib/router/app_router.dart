@@ -16,6 +16,7 @@ import '../analytics/analytics_providers.dart';
 import '../features/account_usage/screens/account_usage_screen.dart';
 import '../features/auth/screens/account_screen.dart';
 import '../features/subscription/screens/paywall_screen.dart';
+import '../features/subscription/subscription_flags.dart';
 import '../features/auth/screens/check_email_screen.dart';
 import '../features/auth/screens/email_sign_in_screen.dart';
 import '../features/auth/screens/login_screen.dart';
@@ -631,6 +632,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.paywall,
         parentNavigatorKey: rootNavigatorKey,
+        // 订阅功能关闭：任何直达路径（深链、旧链接）都回落到学习页。
+        redirect: (context, state) =>
+            kSubscriptionEnabled ? null : AppRoutes.study,
         builder: (context, state) => const PaywallScreen(),
       ),
       // 收藏句子复习（全屏）
