@@ -100,10 +100,18 @@ class _ChatComposerState extends State<ChatComposer> {
   }
 
   /// 桌面/硬键盘：Enter 发送、Shift+Enter 换行。
+  ///
+  /// 组字中（中文/日文输入法 IME 的 composing 区未结束）不发送：此时回车
+  /// 属于输入法用来确认候选，若被这里当成「发送」，拼音会原样留在框里甚至
+  /// 被当正文发出去（"ni'hao" 直接变成消息）。
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (event.logicalKey != LogicalKeyboardKey.enter) {
       return KeyEventResult.ignored;
+    }
+    final composing = _controller.value.composing;
+    if (composing.isValid && !composing.isCollapsed) {
+      return KeyEventResult.ignored; // 交给输入法确认候选，本帧不发送
     }
     final shiftDown =
         HardwareKeyboard.instance.isShiftPressed; // Shift+Enter → 换行
