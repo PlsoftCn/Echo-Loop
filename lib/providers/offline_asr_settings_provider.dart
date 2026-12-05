@@ -240,7 +240,12 @@ final offlineAsrSettingsProvider =
 final initialOfflineAsrSettingsStateProvider =
     Provider<OfflineAsrSettingsState>((ref) {
       final recommended = ref.read(recommendedAsrModelProvider);
-      final defaultBackend = !kIsWeb && Platform.isAndroid
+      // 桌面端（Windows / Linux）没有平台原生 ASR，默认直接用离线识别。
+      final defaultBackend =
+          !kIsWeb &&
+              (Platform.isAndroid ||
+                  Platform.isWindows ||
+                  Platform.isLinux)
           ? AsrBackend.offline
           : AsrBackend.platform;
       return offlineAsrSettingsStateFromPrefs(
