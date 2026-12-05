@@ -59,8 +59,8 @@ if (-not $json) {
     Write-Host '      已转到：' (Join-Path $dir '提取文本')
   }
   Write-Host ''
-  Write-Host '需要一步人工判断：试卷里只有题目和选项，没有听力原文。'
-  Write-Host '请按《自动生成素材操作说明》第 2 节，把听力原文整理成 原文.json 放回：'
+  Write-Host '需要一步人工判断：听力原文只可能出现在卷末「听力材料 / Tape script」里。'
+  Write-Host '请按《自动生成素材操作说明》第 3.1 节判定：有就照抄成 原文.json 放回，没有就整节空缺（不要重建、不要仿写）：'
   Write-Host "      $dir\原文.json"
   Write-Host '然后重新运行本脚本，后面的全部自动完成。'
   exit 2
