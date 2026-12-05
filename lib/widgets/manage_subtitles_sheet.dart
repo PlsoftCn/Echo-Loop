@@ -130,8 +130,13 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
 
   /// 是否展示本地离线转录入口。
   ///
-  /// 当前本地转录效果不稳定，先隐藏入口；保留实现和状态处理，便于后续恢复。
-  bool get _showOfflineTranscriptionEntry => false;
+  /// 已开启：本地转录无需登录、不占云端额度；配合下方「只存草稿」开关，
+  /// 可先落盘 SRT 人工看切句质量，再决定是否写回素材。
+  bool get _showOfflineTranscriptionEntry => true;
+
+  /// 本地转录是否只输出草稿（默认开）：草稿写到 `<数据目录>/transcription-drafts`，
+  /// 不覆盖素材字幕；确认质量后再用「本地上传字幕」导入。
+  bool _offlineDraftOnly = true;
 
   @override
   void initState() {
@@ -1110,6 +1115,9 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
           // 合并到目标时长，关闭时保留 VAD 原始切分。
           _buildAutoMergeToggle(l10n, theme),
           const SizedBox(height: AppSpacing.s),
+          // 「只存草稿」：默认开启，生成的 SRT 先落盘不覆盖素材字幕。
+          _buildDraftOnlyToggle(l10n, theme),
+          const SizedBox(height: AppSpacing.s),
           // 识别模型档位选择。
           Row(
             children: [
@@ -1447,6 +1455,47 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
     );
   }
 
+  /// 「只存草稿」开关：开启时本地转录只把 SRT 写入草稿目录，不覆盖素材字幕。
+  Widget _buildDraftOnlyToggle(AppLocalizations l10n, ThemeData theme) {
+    final colorScheme = theme.colorScheme;
+    return Row(
+      children: [
+        Icon(
+          Icons.save_alt_rounded,
+          size: 18,
+          color: colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: AppSpacing.s),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.offlineTranscriptionDraftOnly,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                l10n.offlineTranscriptionDraftOnlyHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpacing.s),
+        Switch.adaptive(
+          value: _offlineDraftOnly,
+          onChanged: (value) => setState(() => _offlineDraftOnly = value),
+        ),
+      ],
+    );
+  }
+
   /// 构建语言下拉菜单项（选中项前置勾选标记）
   PopupMenuItem<String> _buildLanguageMenuItem(
     String value,
@@ -1676,8 +1725,8 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
       if (!proceed || !context.mounted) return;
     }
 
-    // 已有字幕时弹出覆盖确认。
-    if (audioItem.hasTranscript) {
+    // 已有字幕时弹出覆盖确认（草稿模式不写库，无需确认）。
+    if (audioItem.hasTranscript && !_offlineDraftOnly) {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -1714,6 +1763,7 @@ class _ManageSubtitlesSheetState extends ConsumerState<ManageSubtitlesSheet> {
           audioItem,
           model: model,
           autoMergeShortSentences: _autoMergeShortSentences,
+          draftOnly: _offlineDraftOnly,
         );
   }
 

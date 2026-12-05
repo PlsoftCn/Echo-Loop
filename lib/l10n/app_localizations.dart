@@ -3554,6 +3554,18 @@ abstract class AppLocalizations {
   /// **'Offline, private, no sign-in'**
   String get offlineTranscriptionSubtitle;
 
+  /// No description provided for @offlineTranscriptionDraftOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft only'**
+  String get offlineTranscriptionDraftOnly;
+
+  /// No description provided for @offlineTranscriptionDraftOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the generated SRT into the transcription-drafts folder without touching existing subtitles'**
+  String get offlineTranscriptionDraftOnlyHint;
+
   /// No description provided for @transcriptionModelTier.
   ///
   /// In en, this message translates to:

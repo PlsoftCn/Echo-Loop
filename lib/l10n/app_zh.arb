@@ -843,6 +843,8 @@
   "aiTranscriptionSubtitle": "精度高，速度快，需联网登录",
   "offlineTranscription": "本地转录",
   "offlineTranscriptionSubtitle": "离线、隐私，无需登录",
+  "offlineTranscriptionDraftOnly": "只存草稿",
+  "offlineTranscriptionDraftOnlyHint": "生成的 SRT 先存到 transcription-drafts 文件夹，不覆盖素材字幕",
   "transcriptionModelTier": "识别模型",
   "localTranscriptionDecoding": "正在解码音频…",
   "localTranscriptionForegroundHint": "转录完成前请保持应用在前台，切到后台或锁屏会中断转录。",

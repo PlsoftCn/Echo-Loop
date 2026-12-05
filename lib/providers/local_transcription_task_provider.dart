@@ -74,7 +74,10 @@ class LocalTranscriptionTranscribing extends LocalTranscriptionState {
 
 /// 转录完成。
 class LocalTranscriptionCompleted extends LocalTranscriptionState {
-  const LocalTranscriptionCompleted();
+  /// 草稿模式下生成的字幕文件路径（未写库时非空，便于用户先自查再导入）。
+  final String? draftPath;
+
+  const LocalTranscriptionCompleted({this.draftPath});
 }
 
 /// 转录失败。[code] 为简短错误码（decode / engine / unknown）。
@@ -122,6 +125,7 @@ class LocalTranscriptionTaskManager extends _$LocalTranscriptionTaskManager {
     AudioItem audioItem, {
     required AsrModelInfo model,
     bool autoMergeShortSentences = true,
+    bool draftOnly = false,
   }) async {
     final audioId = audioItem.id;
 
@@ -223,7 +227,39 @@ class LocalTranscriptionTaskManager extends _$LocalTranscriptionTaskManager {
       final wordsJson = words.isEmpty ? null : encodeWordTimestamps(words);
       final stats = await getTranscriptStatsFromSrt(srt);
 
-      // ── 6. 写库 + 更新 AudioItem ──
+      // ── 6a. 草稿模式：只落盘 SRT，不覆盖素材字幕（切句质量人工先看）──
+      if (draftOnly) {
+        final draftsDir = Directory(
+          p.join(dataDir.path, 'transcription-drafts'),
+        );
+        await draftsDir.create(recursive: true);
+        final now = DateTime.now();
+        final stamp =
+            '${now.year}${_two(now.month)}${_two(now.day)}-'
+            '${_two(now.hour)}${_two(now.minute)}${_two(now.second)}';
+        final safeTitle = audioItem.name
+            .replaceAll(RegExp(r'[\\/:*?"<>|\s]+'), '_')
+            .trim();
+        final baseName = safeTitle.isEmpty ? audioId : safeTitle;
+        final draftFile = File(p.join(draftsDir.path, '$baseName-$stamp.srt'));
+        await draftFile.writeAsString(srt);
+        AppLogger.log(
+          'LocalTranscription',
+          '草稿已保存 id=$audioId → ${draftFile.path}（${sentences.length} 句）',
+        );
+        _update(
+          audioId,
+          LocalTranscriptionCompleted(draftPath: draftFile.path),
+        );
+        Future.delayed(const Duration(seconds: 10), () {
+          if (state[audioId] is LocalTranscriptionCompleted) {
+            clearState(audioId);
+          }
+        });
+        return;
+      }
+
+      // ── 6b. 写库 + 更新 AudioItem ──
       await ref
           .read(audioItemDaoProvider)
           .saveTranscriptContent(
@@ -319,6 +355,9 @@ class LocalTranscriptionTaskManager extends _$LocalTranscriptionTaskManager {
   @visibleForTesting
   void markCancelledForTest(String audioId) => _cancelled.add(audioId);
 }
+
+/// 两位补零（草稿文件名时间戳用）。
+String _two(int value) => value.toString().padLeft(2, '0');
 
 /// 短句合并目标下限（秒）：一组合并后至少达到该时长才收尾。
 ///

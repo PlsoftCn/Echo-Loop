@@ -1987,6 +1987,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offlineTranscriptionSubtitle => 'Offline, private, no sign-in';
 
   @override
+  String get offlineTranscriptionDraftOnly => 'Draft only';
+
+  @override
+  String get offlineTranscriptionDraftOnlyHint =>
+      'Write the generated SRT into the transcription-drafts folder without touching existing subtitles';
+
+  @override
   String get transcriptionModelTier => 'Recognition model';
 
   @override

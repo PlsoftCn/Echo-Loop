@@ -1020,6 +1020,8 @@
   "aiTranscriptionSubtitle": "Higher accuracy, needs network + sign-in",
   "offlineTranscription": "On-Device Transcription",
   "offlineTranscriptionSubtitle": "Offline, private, no sign-in",
+  "offlineTranscriptionDraftOnly": "Draft only",
+  "offlineTranscriptionDraftOnlyHint": "Write the generated SRT into the transcription-drafts folder without touching existing subtitles",
   "transcriptionModelTier": "Recognition model",
   "localTranscriptionDecoding": "Decoding audio...",
   "localTranscriptionForegroundHint": "Keep the app open and on-screen until it finishes — transcription pauses if you switch apps or lock the screen.",

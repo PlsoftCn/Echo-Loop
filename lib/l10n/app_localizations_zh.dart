@@ -1898,6 +1898,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get offlineTranscriptionSubtitle => '离线、隐私，无需登录';
 
   @override
+  String get offlineTranscriptionDraftOnly => '只存草稿';
+
+  @override
+  String get offlineTranscriptionDraftOnlyHint =>
+      '生成的 SRT 先存到 transcription-drafts 文件夹，不覆盖素材字幕';
+
+  @override
   String get transcriptionModelTier => '识别模型';
 
   @override
