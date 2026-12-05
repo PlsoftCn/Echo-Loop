@@ -93,15 +93,20 @@ foreach ($it in $items) {
   if (-not $title) { $namingBad += '（缺 标题 字段）'; continue }
   $safe = ($title -replace '[\\/:*?"<>|]', '_').Trim()
   $flag = @()
-  # 标签：标题里的「年」与「听力」之间那段，规范应是 地区+中考/高考（如 上海中考、浙江高考）
+  # 标题结构：{年}年{标签}听力{X}。X 是试卷里该分节的真实标号，A-D / 一、二、三 / Ⅰ Ⅱ Ⅲ 都算合法
   $label = ''
-  $lm = [regex]::Match($safe, '^\d{4}年(.+?)听力([A-Da-d])$')
+  $lm = [regex]::Match($safe, '^\d{4}年(.+?)听力(.+)$')
   if ($lm.Success) {
     $label = $lm.Groups[1].Value
+    $mark = $lm.Groups[2].Value
     if ($label -notmatch '(中考|高考)$') { $flag += '标签非中考/高考'; $namingBad += $safe }
-    elseif ($label -match '(市|省|自治区|特别行政区)') { $flag += '标签含行政区后缀'; }
+    elseif ($label -match '(市|省|自治区|特别行政区)') { $flag += '标签含行政区后缀' }
+    if ($mark -notmatch '^([A-Za-z]|[一二三四五六七八九十]+|[ⅠⅡⅢⅣⅤⅥⅦ]+)$') {
+      $flag += '标号不合法'; $namingBad += $safe
+    }
+  } else {
+    $flag += '格式不符'; $namingBad += $safe
   }
-  if ($safe -notmatch '^\d{4}年.+[A-Da-d]$') { $flag += '格式不符'; $namingBad += $safe }
   if ($seen.ContainsKey($safe)) { $flag += '组内重名'; $dupes += $safe }
   $seen[$safe] = $true
   if ($existing.ContainsKey($safe)) { $flag += '已存在(跳过)' } else { $willAdd += $safe }
