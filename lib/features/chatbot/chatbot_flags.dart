@@ -6,9 +6,11 @@ library;
 
 /// 是否对用户暴露 chatbot 入口（句子讲解页 / 学习任务页 AppBar AI 按钮等）。
 ///
-/// 当前 **true**：后端流式端点已上线（2026-07-21 起走真实后端）。
-/// 如需全平台紧急下线改回 false；仅运行期隐藏用 remote config。
-const bool kChatbotEnabled = true;
+/// 当前 **false**：AI 助教整体屏蔽（2026-12-05 按用户要求下线）。关闭后所有入口
+/// 一律自隐藏：逐句精听/跟读/复述/收藏复习等页面的「问 AI」按钮、句子讲解页与
+/// 文本选区的「问 AI」动作都不会渲染，聊天面板无法打开。
+/// 需要恢复时改回 true 即可（面板、会话状态、后端链路代码均原样保留）。
+const bool kChatbotEnabled = false;
 
 /// 是否使用 debug 假流实现（[FakeChatApiClient]）替代真实网络客户端。
 ///

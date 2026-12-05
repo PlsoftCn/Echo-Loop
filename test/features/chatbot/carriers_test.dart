@@ -194,9 +194,10 @@ void main() {
     expect(find.byType(ChatView), findsNothing);
   });
 
-  test('发布默认开关（入口可见 + 真实流式 API）', () {
-    // 发布默认值保持入口可见，但不使用 fake 流式实现，避免 CI 依赖本地联调临时开关。
-    expect(kChatbotEnabled, isTrue);
+  test('发布默认开关（入口隐藏 + 真实流式 API）', () {
+    // 当前产品决定：AI 助教整体屏蔽，入口默认不渲染；恢复时把 kChatbotEnabled 改回 true。
+    // 真流式 API 始终生效，避免 CI 依赖本地联调临时开关。
+    expect(kChatbotEnabled, isFalse);
     expect(kChatbotUseFakeApi, isFalse);
   });
 

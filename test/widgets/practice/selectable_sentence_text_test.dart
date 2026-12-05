@@ -610,7 +610,7 @@ void main() {
     expect(handleCenter.dy, greaterThan(selectedBox.bottom));
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-  testWidgets('自定义操作条显示复制、收藏和问 AI', (tester) async {
+  testWidgets('AI 助教已屏蔽：自定义操作条只显示复制和收藏', (tester) async {
     await tester.pumpWidget(
       wrap(
         overrides: dedupeOverrides([
@@ -630,9 +630,10 @@ void main() {
       find.byKey(const Key('selection_toolbar_button_Save')),
       findsOneWidget,
     );
+    // 编译期开关 kChatbotEnabled=false：即使远端开关为 true，入口也不渲染。
     expect(
       find.byKey(const Key('selection_toolbar_button_Ask AI')),
-      findsOneWidget,
+      findsNothing,
     );
     expect(
       find.byKey(const ValueKey('selection_toolbar_surface')),

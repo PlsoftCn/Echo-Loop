@@ -96,17 +96,22 @@ class SentenceChatButton extends ConsumerWidget {
   /// 打开面板前回调（可选）：任务页在此暂停自动推进/等待用户。
   final VoidCallback? onBeforeOpen;
 
+  /// 覆盖编译期开关（仅测试用）：为 true 时即使 [kChatbotEnabled] 关闭也渲染，
+  /// 以便在不改动产品默认值的前提下继续覆盖点击流程。
+  final bool? chatbotEnabledOverride;
+
   const SentenceChatButton({
     super.key,
     required this.target,
     this.onBeforeOpen,
+    this.chatbotEnabledOverride,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // 发布开关：编译期开关保留硬停能力，remote config 支持全球动态隐藏入口。
     final show = shouldShowAiChatAssistantEntry(
-      chatbotEnabled: kChatbotEnabled,
+      chatbotEnabled: chatbotEnabledOverride ?? kChatbotEnabled,
       remoteEnabled: ref.watch(
         remoteFeatureEnabledProvider(RemoteFeature.aiChatAssistant),
       ),

@@ -128,10 +128,23 @@ void main() {
         tester,
         const SentenceChatButton(
           target: SentenceChatTarget(text: 'Hello world.'),
+          // 产品默认已屏蔽（kChatbotEnabled=false），此处显式打开以覆盖渲染逻辑。
+          chatbotEnabledOverride: true,
         ),
         overrides: remoteOverride(enabled: true),
       );
       expect(find.byType(IconButton), findsOneWidget);
+    });
+
+    testWidgets('默认（AI 助教已屏蔽）即使远程开关开启也不渲染', (tester) async {
+      await pumpChatWidget(
+        tester,
+        const SentenceChatButton(
+          target: SentenceChatTarget(text: 'Hello world.'),
+        ),
+        overrides: remoteOverride(enabled: true),
+      );
+      expect(find.byType(IconButton), findsNothing);
     });
 
     testWidgets('远程开关关闭时不渲染按钮', (tester) async {
@@ -139,6 +152,7 @@ void main() {
         tester,
         const SentenceChatButton(
           target: SentenceChatTarget(text: 'Hello world.'),
+          chatbotEnabledOverride: true,
         ),
         overrides: remoteOverride(enabled: false),
       );
@@ -148,7 +162,10 @@ void main() {
     testWidgets('句子为空（未就绪）时不渲染按钮', (tester) async {
       await pumpChatWidget(
         tester,
-        const SentenceChatButton(target: SentenceChatTarget(text: '')),
+        const SentenceChatButton(
+          target: SentenceChatTarget(text: ''),
+          chatbotEnabledOverride: true,
+        ),
         overrides: remoteOverride(enabled: true),
       );
       expect(find.byType(IconButton), findsNothing);
@@ -161,6 +178,7 @@ void main() {
         SentenceChatButton(
           target: const SentenceChatTarget(text: 'Hello world.'),
           onBeforeOpen: () => beforeOpenCalled = true,
+          chatbotEnabledOverride: true,
         ),
         overrides: remoteOverride(enabled: true),
       );
