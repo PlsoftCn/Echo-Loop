@@ -13,7 +13,9 @@ param(
   [Parameter(Mandatory = $true)][string]$Path,
   [switch]$Force,
   [switch]$ToApp,
-  [switch]$SkipSynth
+  [switch]$SkipSynth,
+  [switch]$PreviewTitles,
+  [switch]$Yes
 )
 
 $ErrorActionPreference = 'Stop'
@@ -58,6 +60,78 @@ if (-not $json) {
 }
 
 Write-Host "[1/3] 使用 JSON：$($json.Name)"
+
+# ---------- 1.5) 命名确认（先取名字，人点头再干活） ----------
+Write-Host ''
+Write-Host '素材名清单（= JSON 标题 = txt 文件名 = App 里的素材名）'
+
+$raw = [IO.File]::ReadAllText($json.FullName, [Text.Encoding]::UTF8)
+$items = @($raw | ConvertFrom-Json)
+
+function Get-F ($obj, [string[]]$names) {
+  foreach ($n in $names) {
+    $p = $obj.PSObject.Properties[$n]
+    if ($p -and "$($p.Value)".Trim().Length -gt 0) { return "$($p.Value)" }
+  }
+  return $null
+}
+
+$existing = @{}
+if (Test-Path -LiteralPath $genDir) {
+  Get-ChildItem -LiteralPath $genDir -File -Filter '*.mp3' | ForEach-Object { $existing[$_.BaseName] = $true }
+}
+
+$rows = @()
+$seen = @{}
+$namingBad = @()
+$dupes = @()
+$willOverwrite = @()
+$willAdd = @()
+foreach ($it in $items) {
+  $title = Get-F $it @('标题', 'title', 'name')
+  $text = Get-F $it @('原文', 'text', 'content', 'script')
+  if (-not $title) { $namingBad += '（缺 标题 字段）'; continue }
+  $safe = ($title -replace '[\\/:*?"<>|]', '_').Trim()
+  $flag = @()
+  if ($safe -notmatch '^\d{4}年.+[A-Da-d]$') { $flag += '格式不符'; $namingBad += $safe }
+  if ($seen.ContainsKey($safe)) { $flag += '组内重名'; $dupes += $safe }
+  $seen[$safe] = $true
+  if ($existing.ContainsKey($safe)) { $flag += '已存在(跳过)' } else { $willAdd += $safe }
+  $rows += [pscustomobject]@{
+    素材名 = $safe
+    词数   = if ($text) { ((($text -replace '[^\w''-]', ' ') -split '\s+') | Where-Object { $_ }).Count } else { 0 }
+    标记   = ($flag -join '、')
+  }
+}
+
+$rows | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
+Write-Host ("共 {0} 条：新增 {1} 条，已存在会跳过 {2} 条" -f $rows.Count, $willAdd.Count, ($rows.Count - $willAdd.Count))
+if ($namingBad.Count -gt 0) { Write-Host ("⚠ 命名格式不符（应为 YYYY年…X）：" + ($namingBad -join '、')) -ForegroundColor Yellow }
+if ($dupes.Count -gt 0) { Write-Host ("⚠ 组内重名：" + ($dupes -join '、')) -ForegroundColor Yellow }
+
+if ($PreviewTitles) {
+  Write-Host ''
+  Write-Host '只预览，未生成任何文件（-PreviewTitles）。'
+  exit 0
+}
+
+if (-not $Yes) {
+  if ([Console]::IsInputRedirected) {
+    Write-Host ''
+    Write-Host '确认以上素材名后再跑：加 -Yes，或在窗口里双击 bat 手输 y。'
+    exit 4
+  }
+  Write-Host ''
+  if ($namingBad.Count -gt 0 -or $dupes.Count -gt 0) {
+    $ans = Read-Host '以上命名有问题，仍要继续吗？(y/N)'
+  } else {
+    $ans = Read-Host "以上 $($rows.Count) 个素材名是否正确？(Y/n)"
+  }
+  if ($ans -notmatch '^[Yy]') {
+    Write-Host '已取消，未生成任何文件。改好 JSON 的「标题」再跑。'
+    exit 4
+  }
+}
 
 # ---------- 2) JSON → txt ----------
 Write-Host ''

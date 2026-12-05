@@ -7,6 +7,8 @@ rem Usage 1: drag a folder (or a json / doc file) onto this .bat
 rem Usage 2: double-click, then paste a path and press Enter
 rem Needs: Microsoft Word (for .doc/.docx), Python 3 + edge-tts (auto-installed),
 rem        Internet access for TTS only. See the project doc for details.
+rem
+rem Exit codes: 0 done / 2 need source JSON / 4 names not confirmed / 1 failed
 
 set "TARGET=%~1"
 if "%TARGET%"=="" (
@@ -32,11 +34,16 @@ set "RC=%ERRORLEVEL%"
 echo.
 if "%RC%"=="0" goto :done
 if "%RC%"=="2" goto :needjson
+if "%RC%"=="4" goto :cancelled
 echo Failed, exit code %RC%. See messages above.
 goto :end
 
 :needjson
 echo Waiting for the source JSON in that folder. See the project doc, section 3.
+goto :end
+
+:cancelled
+echo Stopped before generating anything. Fix the titles in the JSON, then run again.
 goto :end
 
 :done
