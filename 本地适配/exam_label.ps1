@@ -18,6 +18,7 @@ param(
   [string]$FromText = '',
   [string[]]$Letters = @(),
   [int]$Sections = 0,
+  [int]$DefaultSections = 4,
   [switch]$NoConvert
 )
 
@@ -183,9 +184,20 @@ function Build-Row([System.IO.FileInfo]$file) {
   }
 
   if ($marks.Count -eq 0) {
+    # 读不出标号（解析卷）不卡住：按「对照试卷确认分节」直接给默认节数的名字，并在清单里标明依据
+    if ($DefaultSections -le 0) {
+      return [pscustomobject]@{
+        文件 = $file.Name; 标签 = $label.Label; 标号 = '（读不出）'; 对应 = '—'
+        建议素材名 = '用 -Sections 4 或 -Letters A,B,C,D 指定'
+      }
+    }
+    $letters = @(0..($DefaultSections - 1) | ForEach-Object { [string][char](65 + $_) })
+    $names = ($letters | ForEach-Object { "$($label.Year)年$($label.Label)听力$_" }) -join ' / '
     return [pscustomobject]@{
-      文件 = $file.Name; 标签 = $label.Label; 标号 = '（读不出）'; 对应 = '—'
-      建议素材名 = '对照试卷确认分节，用 -Sections 4 或 -Letters A,B,C,D 指定'
+      文件 = $file.Name; 标签 = $label.Label
+      标号 = ("（读不出）按 {0} 节对应  ←{1}" -f $DefaultSections, $(if ($source) { $source } else { '未转文本' }))
+      对应 = ($letters -join ' ')
+      建议素材名 = $names
     }
   }
 
@@ -194,16 +206,12 @@ function Build-Row([System.IO.FileInfo]$file) {
   $letters = $norm.Letters
   $mapNote = $norm.Note
 
-  # 对应结果必须是 A 开头的连续序列，否则说明卷面漏了某节（命名成 听力A/听力C 是错的）
+  # 对应结果不是 A 开头的连续序列（卷面漏印某节，如 A C D）→ 按确认的节数补齐，不让缺口进素材名
   $expect = @(0..($letters.Count - 1) | ForEach-Object { [string][char](65 + $_) })
   if (($letters -join '') -ne ($expect -join '')) {
-    $miss = @($expect | Where-Object { $letters -notcontains $_ })
-    return [pscustomobject]@{
-      文件 = $file.Name; 标签 = $label.Label
-      标号 = ("分节不完整：{0}（缺 {1}）  ←$source" -f ($letters -join ' '), ($miss -join ' '))
-      对应 = '—'
-      建议素材名 = '对照试卷确认分节，用 -Sections 4 或 -Letters A,B,C,D 指定'
-    }
+    $sections = if ($Sections -gt 0) { $Sections } elseif ($DefaultSections -gt 0) { $DefaultSections } else { $letters.Count }
+    $letters = @(0..($sections - 1) | ForEach-Object { [string][char](65 + $_) })
+    $mapNote = (@($mapNote, ("卷面缺节，按 {0} 节对应" -f $sections)) | Where-Object { $_ }) -join '；'
   }
 
   $names = ($letters | ForEach-Object { "$($label.Year)年$($label.Label)听力$_" }) -join ' / '
