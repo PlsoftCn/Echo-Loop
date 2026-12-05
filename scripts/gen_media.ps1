@@ -93,20 +93,31 @@ foreach ($it in $items) {
   if (-not $title) { $namingBad += '（缺 标题 字段）'; continue }
   $safe = ($title -replace '[\\/:*?"<>|]', '_').Trim()
   $flag = @()
+  # 标签：标题里的「年」与「听力」之间那段，规范应是 地区+中考/高考（如 上海中考、浙江高考）
+  $label = ''
+  $lm = [regex]::Match($safe, '^\d{4}年(.+?)听力([A-Da-d])$')
+  if ($lm.Success) {
+    $label = $lm.Groups[1].Value
+    if ($label -notmatch '(中考|高考)$') { $flag += '标签非中考/高考'; $namingBad += $safe }
+    elseif ($label -match '(市|省|自治区|特别行政区)') { $flag += '标签含行政区后缀'; }
+  }
   if ($safe -notmatch '^\d{4}年.+[A-Da-d]$') { $flag += '格式不符'; $namingBad += $safe }
   if ($seen.ContainsKey($safe)) { $flag += '组内重名'; $dupes += $safe }
   $seen[$safe] = $true
   if ($existing.ContainsKey($safe)) { $flag += '已存在(跳过)' } else { $willAdd += $safe }
   $rows += [pscustomobject]@{
     素材名 = $safe
+    标签   = if ($label) { $label } else { '—' }
     词数   = if ($text) { ((($text -replace '[^\w''-]', ' ') -split '\s+') | Where-Object { $_ }).Count } else { 0 }
     标记   = ($flag -join '、')
   }
 }
 
-$rows | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
+$rows | Format-Table -AutoSize | Out-String -Width 140 | Write-Host
 Write-Host ("共 {0} 条：新增 {1} 条，已存在会跳过 {2} 条" -f $rows.Count, $willAdd.Count, ($rows.Count - $willAdd.Count))
-if ($namingBad.Count -gt 0) { Write-Host ("⚠ 命名格式不符（应为 YYYY年…X）：" + ($namingBad -join '、')) -ForegroundColor Yellow }
+$labels = @($rows | Where-Object { $_.标签 -ne '—' } | Select-Object -ExpandProperty 标签 -Unique)
+if ($labels.Count -gt 0) { Write-Host ("标签：{0}" -f ($labels -join '、')) }
+if ($namingBad.Count -gt 0) { Write-Host ("⚠ 命名格式不符（应为 YYYY年+地区+中考/高考+听力X）：" + ($namingBad -join '、')) -ForegroundColor Yellow }
 if ($dupes.Count -gt 0) { Write-Host ("⚠ 组内重名：" + ($dupes -join '、')) -ForegroundColor Yellow }
 
 if ($PreviewTitles) {
